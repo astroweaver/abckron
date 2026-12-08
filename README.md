@@ -160,45 +160,48 @@ Dependencies: numpy, scipy, astropy, sep 1.4.x and matplotlib.
 
 ## Usage
 
-A field needs its prepared images (detection and Kron images with their error maps, a valid-pixel mask, the
-PSFs, and the segmentation map and catalog of the release; `docs/inputs.md`), a configuration file and a
-calibration.
+The prepared images (detection and Kron images with their error maps, a valid-pixel mask and the PSFs;
+`docs/inputs.md`) come from one of two sources:
 
-The configuration is a TOML file, because it is written and commented by hand. The calibrated model is a JSON
-file, because it is written by the code and holds arrays (the noise model, the PSF growth curve and the
-injections used by the lookup).
+- one science and one weight image per band, for example DJA mosaics: `abckron prepare` builds them, with PSFs
+  from stars in the field (`[prepare]` in the configuration);
+- an existing aperpy run: `[images]` points at its products, and its catalog (`[catalog] path`) is optional.
 
 ```bash
-abckron init my-field --out configs      # writes my-field.toml and my-field.local.toml (machine paths)
-abckron config configs/my-field.toml --local configs/my-field.local.toml --check
+abckron init my-field --out configs        # my-field.toml (settings) and my-field.local.toml (machine paths)
+abckron prepare -c configs/my-field.toml   # only for per-band science and weight images
 abckron run-all -c configs/my-field.toml --local configs/my-field.local.toml --runs runs
 ```
 
-`run-all` builds the noise model, measures the field, runs the injections, calibrates and validates the model,
-writes the totals (`runs/apply/v01/totals.fits`) and a diagnostic report, each step in its own run directory.
-A 7500 x 7500 pixel field takes about 30 minutes on eight cores. The calibrated model is
-`runs/calibrate/v01/model.json`. From Python, for example inside a catalog pipeline:
+`run-all` builds the noise model, measures the field, runs two calibration and two validation sets of injections,
+calibrates and validates the model, and writes the totals and a diagnostic report; it takes 20-30 minutes on eight
+cores. Each step writes into a new versioned directory `runs/<step>/vNN/` (v01 for the first run), and
+`runs/run-all/vNN/README.md` lists the products of the run:
+
+| product | file |
+|---|---|
+| calibrated model | `runs/calibrate/vNN/model.json` |
+| totals of the field's detections | `runs/apply/vNN/totals.fits` |
+| diagnostic report | `runs/report/vNN/index.html` |
+
+The model applies to any table measured on the same images. From Python, for example inside a catalog pipeline:
 
 ```python
 import abckron
 
-totals = abckron.catalog_totals("configs/my-field.toml", "runs/calibrate/v01/model.json",
-                                local="configs/my-field.local.toml", report_dir="report")
+model = "runs/calibrate/v01/model.json"    # the model of the run-all above
+totals = abckron.catalog_totals("configs/my-field.toml", model, local="configs/my-field.local.toml")
 ```
 
-`catalog_totals` measures the prepared images and applies the model. For a table already measured with
-`abckron measure`:
+`catalog_totals` measures the prepared images and applies the model; for a table already measured with
+`abckron measure`, `abckron.load_model(model).apply(measured)` gives the same. With a release catalog, the column
+`cat_id` gives its row.
 
-```python
-model = abckron.load_model("runs/calibrate/v01/model.json")
-totals = model.apply(measured)
-```
-
-The column `cat_id` gives the row of the release catalog.
+The configuration is TOML because it is written and commented by hand; the model is JSON because the code writes
+it and it holds arrays (the noise model, the PSF growth curve and the injections of the lookup).
 
 `examples/primer_uds/` is a complete example on public data: it downloads a section of the DJA PRIMER-UDS
-mosaics, prepares the images with `abckron prepare` (PSFs from stars in the field, no release catalog needed) and
-runs the calibration.
+mosaics, prepares the images with `abckron prepare` and runs the calibration.
 
 ## Output
 
