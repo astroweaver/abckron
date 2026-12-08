@@ -1,0 +1,173 @@
+# ABC-Kron configuration of the DJA PRIMER-UDS example (examples/primer_uds, examples/completeness): the
+# 4096 x 4096 pixel section of the DJA primer-uds-grizli-v7.0 F277W, F356W and F444W mosaics at RA 34.38770,
+# Dec -5.25977, no release catalog. Written by `abckron run data/cutouts --out primer-uds` (resolved: every key) with
+# the paths made relative to this directory. Use with:
+#   abckron run -c configs/dja_primer_uds_lw.toml --runs runs
+
+[field]
+name = "dja-primer-uds-lw"
+method_version = "v4.0"
+pixel_scale_arcsec = 0.04
+zeropoint_ab = 31.4
+
+[images]
+dir = "../examples/primer_uds/primer-uds/prepared"
+kron = "matched_optavg.fits"
+kron_err = "matched_opterr.fits"
+detect_sci = "optavg.fits"
+detect_err = "opterr.fits"
+valid = "valid_pixels.fits"
+psf_matched = "matched_psf.fits"
+psf_native = "native_effective_psf.fits"
+segmap_noise = "segmap.fits"
+section = []
+
+[catalog]
+path = ""
+select = "use_phot == 1"
+xy_offset = "wcs"
+match_radius_pix = 2.0
+flux_unit_njy = 10.0
+
+[photometry]
+aperture_diameters_arcsec = [0.2, 0.32, 0.48, 0.7, 1.0, 1.4]
+ee_norm = 0.96
+ee_floors = []
+kron_param = 6.0
+kron_fact = 2.5
+kron_min = 1.0
+
+[detection]
+thresh = 1.2
+minarea = 3
+filter_fwhm_pix = 3.5
+deblend_nthresh = 32
+deblend_cont = 0.0001
+clean = false
+pixstack = 5000000
+sub_object_limit = 4096
+tile_pix = 0
+tile_margin_pix = 400
+
+[noise]
+radii_pix = [1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.5, 8.75, 10.0, 12.5, 15.0, 17.5, 20.0, 25.0, 30.0, 35.0, 40.0]
+n_apertures = 30000
+seed = 20261205
+edge_pix = 60
+mask_dilate_iter = 3
+powerlaw_from_pix = 10.0
+depth_radius_pix = 10.0
+err_ref_stride = 97
+clip_nmad = 5.0
+
+[features]
+annulus_width_pix = 10.0
+min_radius_pix = 2.5
+window_pix = 40.0
+
+[method]
+nofill = true
+kron_floor_pix = 2.5
+max_aper_idx = 2
+switch_max_snr = inf
+crowd_rules = ["d_seg", "zeta_iso", "mfrac_iso2"]
+crowd_d_seg_pix = 8.0
+crowd_zeta_iso_crit = 2.0
+crowd_mfrac_iso2_min = 0.05
+crowd_norm_radius_pix = 8.75
+zeta_k_crit = "calibrate"
+zeta_k_percentile = 99.0
+halo_crit = 0.5
+halo_cap_idx = 3
+halo_u = "use_aper"
+f_sys = [0.01, 0.02]
+depth_floor = 0.3
+env_isolated_nn_rk = 2.0
+max_aper_snr = 20.0
+ref_aper_iso_div = 0.0
+ref_aper_iso_scope = "all"
+estimator = "lookup"
+
+[prior]
+mag_centers = "auto"
+area_centers_log10pix = { start = 0.5, stop = 3.75, step = 0.25 }
+kernel_mag = 0.4
+kernel_area_dex = 0.15
+n_iter = 250
+tol_gap = 0.0
+area = "iso"
+beta = 0.0
+halo_area_cap = "before_rescale"
+em_init = "mag_marginal"
+em_exclude_flat = true
+start_floor = 1e-12
+beta_fit = { rule = "binned_slope", mag_range = [22.75, 26.75], snr_min = 5.0, depth_split = 0.8, n_depth_bins = 10 }
+
+[kernel]
+mode = "fit"
+path = ""
+size_edges_pix = [0.0, 8.0, 16.0]
+n_comp = 3
+n_iter = 500
+min_n = 100
+max_sys_ratio = 0.5
+cells = { env0 = "mixture", env1 = "mixture", env2 = "mixture" }
+
+[errors]
+inflation = "calibrate"
+
+[flags]
+kron_masked_d_seg_pix = 2.5
+kron_masked_frac = 0.5
+depth_below = 0.3
+prior_sparse_n_eff = 5.0
+
+[prepare]
+input_dir = "../examples/primer_uds/data/cutouts"
+input_pattern = "primer-uds-grizli-v7.0-{band}_{kind}.fits"
+bands = ["f277w", "f356w", "f444w"]
+unit_njy = 10.0
+background_mesh_pix = 256
+valid_weight_fraction = 0.2
+valid_bin_pix = 16
+erode_pix = 101
+psf_half_pix = 50
+star_mag = [20.0, 26.0]
+star_concentration = [0.47, 0.53]
+star_min_snr = 50.0
+star_isolation_pix = 40.0
+min_stars = 5
+match_regularization = 0.0001
+
+[lookup]
+features = ["m_u", "lsn", "lc", "zeta", "mfrac", "ldseg", "zown", "conc"]
+k = 100
+local_linear = true
+sparse_reach = 1.0
+
+[inject]
+stamp_half_pix = 160
+edge_margin_pix = 170
+block_pix = 1000
+match_radius_pix = 3.0
+absorbed_flux_share = 0.5
+G = { point_frac = 0.2, re_arcsec = [0.02, 1.0], n_sersic = [1.0, 4.0], q = [0.3, 1.0], snr = [1.5, 20.0, 500.0], faint_frac = 0.6, snr_aperture_idx = 0 }
+R = { mag = [21.0, 31.2], count_slope = 0.25, point_frac = 0.07, re_pivot_mag = 27.0, re_at_pivot_arcsec = 0.15, re_mag_slope = -0.1, re_scatter_dex = 0.35, re_clip_arcsec = [0.01, 2.0], n_sersic_weights = [0.55, 0.3, 0.15], n_sersic_ranges = [[0.8, 1.5], [1.5, 2.5], [2.5, 4.0]], q = [0.25, 1.0], large_frac = 0.0, large_re_arcsec = [0.3, 1.5] }
+T = { library = "", factors = [2.0, 4.0, 8.0], size_slope = 0.25, orientations = 8, snr_min = 20.0, env_max = 1, r_kron_max_pix = 25.0, truth_rk = 2.0, truth_min_pix = 6.0, n_max_per_field = 3000 }
+
+[validate]
+snr_bins = [5.0, 7.0, 10.0, 20.0, 50.0, 100.0, 1000000000.0]
+snr_thresholds = [5.0, 20.0]
+size_classes_arcsec = [0.1, 0.3]
+closure = "fit"
+closure_params = { alpha = 0.25, r27_arcsec = 0.13, sigma_dex = 0.25, f_point = 0.03 }
+closure_grid = { alpha = [0.15, 0.2, 0.25, 0.3, 0.35], r27_arcsec = [0.05, 0.07, 0.1, 0.13, 0.16, 0.2], sigma_dex = [0.15, 0.2, 0.25, 0.3], f_point = [0.03, 0.07, 0.15] }
+n_boot = 2000
+boot_seed = 7
+
+[pipeline]
+n_inject_G = 12000
+n_inject_R = 96000
+seeds_calibrate = [101, 102]
+seeds_validate = [201, 202]
+workers = 8

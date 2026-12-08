@@ -1,5 +1,20 @@
 # Completeness and magnitude transfer for luminosity functions
 
+Completeness and flux errors of faint galaxies are usually measured by adding artificial sources to blank noise or
+to a few positions in the image. ABC-Kron's injections are placed everywhere in the real images and measured with the
+same detection and photometry as the catalog, so they also contain what the real images do to faint sources, which
+matters most for a steep luminosity function. On the PRIMER-UDS example, for compact sources (median r_e 0.08" at
+27 mag, as expected at z = 10):
+
+- Blending: completeness reaches only about 95% for bright sources. The remaining 5% are merged with, or absorbed
+  by, a neighbor. Simulations in blank noise give 100%.
+- Boosting by neighbors and noise: a 28.0 mag source is measured more than 0.75 mag too bright in 20% of the cases
+  with the SExtractor Kron total and in 4.8% with ABC-Kron, because neighbor light falls into the Kron aperture or
+  noise enlarges the Kron radius. Blank-noise simulations contain neither, and miss this tail, to which a steep LF
+  is most sensitive.
+- Correlated noise and background: the injections include the drizzle-correlated noise and the background residuals
+  of the mosaic.
+
 The injections of `abckron run` give, for any assumed population of sizes and magnitudes:
 
 - the completeness C(m_true, depth): the fraction of injected sources that are detected (not pre-existing, not
@@ -10,6 +25,36 @@ The injections of `abckron run` give, for any assumed population of sizes and ma
   SExtractor Kron and for ABC-Kron, per bin of true magnitude, and of m_true - m_obs per bin of observed magnitude;
 - the observed magnitude distribution of a model luminosity function, by reweighting the injections
   (`InjectionSample.observed_fraction`).
+
+## What the injections show
+
+All figures: the PRIMER-UDS example section (`illustrate.py`), S/N >= 5 in the color aperture.
+
+![completeness against true magnitude and size](images/completeness_grid.png)
+
+*Completeness of the extended injections per true magnitude and true half-light radius (cells with at least 20
+injections), with the 50% and 90% contours; dashed: the field's fitted sizes; solid: the z = 10 relation of
+`uv_lf_highz.py`. Right: point sources. At fixed magnitude, larger galaxies have lower surface brightness and are
+lost first: the size relation assumed for a sample sets its completeness as much as the depth does.*
+
+![completeness curves](images/completeness_curves.png)
+
+*Left: completeness at fixed size. Right: for the z = 10 size relation, over the whole section and per third of the
+depth range (local depth factor: larger is shallower).*
+
+![transfer matrix](images/transfer_matrix.png)
+
+*P(m_obs | m_true) of the detected injections with the z = 10 size relation, for SExtractor Kron and ABC-Kron (log
+scale; dotted: m_obs = m_true). The tail above the diagonal is boosting by neighbors and noise; it is several times
+stronger for SExtractor Kron. Near the limit the detected sources are those scattered bright (Eddington bias of a
+S/N-selected sample).*
+
+![forward model](images/forward_model.png)
+
+*A Schechter LF (m* = 26.5, alpha = -2) in true magnitude, multiplied by the completeness alone (dashed), and
+forward-modeled with completeness and scatter into observed magnitudes for both estimators (steps).*
+
+## Detection only
 
 The injections cover the detection and the total-flux measurement in the detection images. Color or photometric
 redshift selection is not included: dropout and photo-z completeness need injections in every band with model SEDs.
@@ -79,12 +124,64 @@ the median r_e at 27 mag is 0.080", m* = 26.52 AB, and the PRIMER-UDS section is
    # N_obs per bin = frac["fraction"] x (number of sources of the LF between the injected magnitude limits)
    ```
 
+   For a fit with many likelihood evaluations, precompute the transfer matrix on a fine true-magnitude grid; it does
+   not depend on the LF:
+
+   ```python
+   T, n_eff = sample.transfer_matrix(prior, true_edges, obs_edges, "abc_kron")   # T[i, j], rows sum to C
+   n_obs = n_true @ T          # n_true[i] = A x V x integral of phi over true bin i
+   ```
+
+   and maximize the Poisson likelihood of the observed counts per observed bin (Cash statistic). Use the observed
+   magnitudes of the same estimator as T, and the injections of the other set for T if the mock or the model was
+   built from one of them.
+
+   ![closure test](images/closure.png)
+
+   *Closure test: 200 mock catalogs of about 400 sources, drawn from the validation injections under a Schechter LF
+   (m* = 26.5, alpha = -2.0, lines), fitted in observed magnitude with the transfer matrix of the calibration
+   injections (blue): median m* 26.52 (scatter 0.45), alpha -2.00 (0.16). The same fits with the completeness alone,
+   ignoring the magnitude scatter (red), give m* 27.47 and alpha -1.07.*
+
 2. Quantities binned in observed magnitude (`transfer.ecsv` rows with `binned_in = observed`, V_eff-style
    corrections) depend on the LF: give it with `--lf`.
 
 3. ABC-Kron's totals of individual sources are posterior medians under the field's population. For the LF, use them
    through the forward model (option 1), which uses the transfer measured for ABC-Kron itself, and apply no further
    Eddington correction to them.
+
+## Example: the z ~ 7 UV luminosity function of the PRIMER-UDS section
+
+`uv_lf_z7.py` derives the z ~ 7 UV LF of the example section and compares it with the literature:
+
+```bash
+python ../completeness/uv_lf_z7.py primer-uds --out uv_lf_z7
+```
+
+- Sample: detections with S/N >= 5, matched to the DJA PRIMER-UDS v7.2 catalog cut to the section
+  (`catalog/dja_primer_uds_section_z.fits`: 0.5" aperture fluxes in 22 HST, NIRCam and MIRI bands and EAZY
+  redshifts), with 6.5 <= z_phot < 7.5, z_16 > 6 and z_84 < 8: 28 galaxies in 6.3 arcmin^2.
+- M_UV: ABC-Kron's LW total times the F150W / LW color in the 0.5" apertures (each corrected to total for a point
+  source), in flat LCDM with H0 = 70 (the cosmology of the Bouwens LFs).
+- Binned LF: N / (V C) per 0.5 mag, C from the injections with a z ~ 7 size relation (r_e 0.5 kpc at M_UV = -20,
+  r_e ~ L^0.25).
+- Forward-model fit: Schechter with M* = -21.15 fixed (Bouwens+21), log phi* and alpha fitted in observed LW
+  magnitude with the transfer matrix of ABC-Kron.
+- Literature (`literature/`, with references): Bouwens+21 (z = 6.8), Bouwens+22 (z = 7) and Harikane+25
+  (spectroscopic) binned LFs and the Bouwens Schechter fits.
+
+![z ~ 7 UV LF](images/uvlf_z7.png)
+
+*Left: z ~ 7 UV LF of the section (black: N / (V C); blue: forward-model fit and its 68% region) with the literature.
+Right: observed counts against LW magnitude and the forward model of the best fit.*
+
+The binned estimate agrees with Bouwens+21 and +22 within the errors between M_UV = -21 and -18.5. The fit gives log
+phi* = -3.38 (68%: -3.70 to -3.12) and alpha = -1.57 (-1.91 to -1.25), against alpha = -2.06 of Bouwens+21. The
+observed counts fall below the forward model fainter than 28 mag because the photometric-redshift selection is not
+in the model: at 28.0-28.5 mag, 30 detections have 6.5 <= z_phot < 7.5 but only 4 pass the z_16 and z_84 cuts. A
+full analysis multiplies the transfer matrix by the selection function of the redshift cuts (from injections with
+model SEDs in every band) and integrates over redshift within the bin; one 6 arcmin^2 field also has a large cosmic
+variance.
 
 ## Coverage
 

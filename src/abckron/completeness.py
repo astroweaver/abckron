@@ -103,10 +103,11 @@ def prior_weights(table: Table, cfg: Config, prior: SizePrior, lf: MagnitudeLF |
 
 
 def catalog_snr(table: Table, cfg: Config, noise: Any) -> np.ndarray:
-    """S/N in the catalog color aperture (use_aper from the isophotal area) of scored injections; 0 for the rest."""
+    """S/N in the catalog color aperture (use_aper from the isophotal area) of scored injections (0 for the rest), or of
+    every row with a finite depth of a measured real table."""
     from abckron.inject.run import scored_mask
     from abckron.inputs import use_aper_index
-    scored = scored_mask(table)
+    scored = scored_mask(table) if "detected" in table.colnames else np.isfinite(np.asarray(table["depth"], float))
     tnpix = np.where(scored, np.asarray(table["tnpix"], float), 1.0)
     j = use_aper_index(tnpix, cfg.photometry.aperture_diameters_arcsec, cfg.field.pixel_scale_arcsec)
     flux = np.choose(j, [np.asarray(table[c], float) for c in cfg.aperture_columns])
@@ -239,6 +240,41 @@ class InjectionSample:
         out.meta.update(estimator=estimator, snr_cut=snr_cut, prior=dataclasses.asdict(prior),
                         lf=None if lf is None else dataclasses.asdict(lf), true_range=list(self.cfg.inject.R.mag))
         return out
+
+    def transfer_matrix(self, prior: SizePrior, true_edges: np.ndarray, obs_edges: np.ndarray,
+                        estimator: str = "abc_kron", snr_cut: float = 5.0) -> tuple[np.ndarray, np.ndarray]:
+        """T[i, j]: probability that a source in true-magnitude bin i is detected with S/N >= snr_cut and measured in
+        observed bin j, under the size prior; and the effective number of injections per true bin.
+
+        Rows sum to the completeness of the true bin (sources measured outside the observed range are lost). The
+        luminosity function does not enter: with fine true bins (0.1 mag) the magnitude distribution inside a bin
+        is irrelevant, so T is computed once and a fit evaluates N_obs = N_true @ T for every trial LF.
+        """
+        w = prior_weights(self.table, self.cfg, prior)
+        m_true = np.asarray(self.table["mag_total"], float)
+        m_obs = np.asarray(self.table[f"m_obs_{estimator}"], float)
+        ok = (np.asarray(self.table["snr"], float) >= snr_cut) & np.isfinite(m_obs)
+        h, _, _ = np.histogram2d(m_true[ok], m_obs[ok], bins=[true_edges, obs_edges], weights=w[ok])
+        tot, _ = np.histogram(m_true, bins=true_edges, weights=w)
+        tot2, _ = np.histogram(m_true, bins=true_edges, weights=w**2)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return h / tot[:, None], np.where(tot2 > 0, tot**2 / tot2, 0.0)
+
+    def completeness_grid(self, true_edges: np.ndarray, re_edges_arcsec: np.ndarray,
+                          snr_cut: float = 5.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Completeness of the extended (Sersic) injections per bin of true magnitude and true r_e (no size prior: the
+        sizes are binned), the number of injections per cell, and the completeness of the point sources per
+        magnitude bin."""
+        m = np.asarray(self.table["mag_total"], float)
+        re = np.asarray(self.table["re_arcsec"], float)
+        point = np.asarray(self.table["kind"]).astype(str) == "point"
+        det = np.asarray(self.table["snr"], float) >= snr_cut
+        n, _, _ = np.histogram2d(m[~point], re[~point], bins=[true_edges, re_edges_arcsec])
+        k, _, _ = np.histogram2d(m[~point & det], re[~point & det], bins=[true_edges, re_edges_arcsec])
+        n_p, _ = np.histogram(m[point], bins=true_edges)
+        k_p, _ = np.histogram(m[point & det], bins=true_edges)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return k / n, n, k_p / n_p
 
 
 def summary(comp: Table) -> dict[str, dict[str, float]]:

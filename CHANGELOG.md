@@ -10,6 +10,11 @@
 - `[images] section = [x0, y0, nx, ny]`: use only a part of the images (as a cutout; positions relative to it).
 - `[method] crowd_zeta_iso_crit` 2.0 (was 1.91; used by EB-Kron only, ABC-Kron totals unchanged).
 - `configs/local.example.toml` (minimal) and `configs/local.full.example.toml` (every machine-dependent key).
+- `InjectionSample.transfer_matrix` (T[i, j] = completeness x P(m_obs | m_true) on a fine true grid, for LF fits) and
+  `completeness_grid` (completeness per true magnitude and size).
+- `examples/completeness/`: figures of completeness against magnitude and size, the transfer matrix and the forward
+  model; a closure test of LF fits in observed magnitude; a z ~ 7 UV LF of the PRIMER-UDS section (DJA catalog cut to
+  the section, literature comparison). `configs/dja_primer_uds_lw.toml`: the configuration of the DJA example.
 
 ## 0.4.3 (2026-12-08)
 

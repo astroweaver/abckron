@@ -1,6 +1,19 @@
 """Completeness, magnitude transfer and a forward-modeled observed magnitude distribution for a z > 8 UV luminosity
 function, from the injections of an `abckron run` (here: the PRIMER-UDS example).
 
+Concept. The injections are artificial galaxies placed in the real images and measured exactly like the catalog.
+Their sizes and magnitudes were drawn from a broad proposal (the field's galaxies), so each injection carries an
+importance weight that turns the proposal into the population of interest: here, galaxies at redshift Z with a
+size-luminosity relation r_e = R0 (L / L(M0))**BETA and a Schechter luminosity function. With those weights:
+
+- completeness C(m): the weighted fraction of injections of true magnitude m that are detected with S/N >= SNR_CUT
+  (blending with neighbors included);
+- transfer P(m_obs | m_true): how the measured magnitudes scatter around the true ones (noise, neighbor light);
+- observed fraction: the magnitude distribution the LF would produce in the catalog, phi convolved with C and P.
+
+C and P per true magnitude do not depend on the LF; only quantities binned in observed magnitude do. A fit of the LF
+compares the observed counts with the forward model (examples/completeness/README.md, "Using the outputs").
+
 Edit the parameters below: they are illustrative, not a recommendation. The size-luminosity relation and the LF are
 given in physical units at redshift Z and converted to apparent magnitudes and arcsec with astropy's Planck18.
 
@@ -51,24 +64,34 @@ def main() -> None:
     state = json.loads(sorted((run / "runs" / "run-all").glob("v*/state.json"))[-1].read_text())["steps"]
     model = EBModel.load(state["calibrate"]["product"])
     measured = read_table(state["measure"]["product"])
-    sets = [read_table(state["inject_R_val"]["product"])]                 # injections not used for the calibration
+    # the validation injections: the model was calibrated on the other set, so ABC-Kron's transfer is out of sample
+    sets = [read_table(state["inject_R_val"]["product"])]
     for t in sets:
         t.convert_bytestring_to_unicode()
 
+    # physical size relation -> angular size at 27 mag (the reference magnitude of SizePrior):
+    # r_e(m) = R0 / (kpc per arcsec) x (L / L0)**BETA, with L / L0 = 10**(-0.4 (m - m0)) and m0 the apparent M0
     kpc_per_arcsec = Planck18.kpc_proper_per_arcmin(Z).to(u.kpc / u.arcsec).value
     m0 = apparent(M0, Z)
     re27 = R0_KPC / kpc_per_arcsec * 10 ** (-0.4 * BETA * (27.0 - m0))
     prior = SizePrior(re27, SIGMA_DEX, POINT_FRAC, BETA)
+    # the LF in apparent magnitude: only the characteristic magnitude shifts (phi* drops out of the weights)
     lf = MagnitudeLF("schechter", apparent(M_STAR, Z), ALPHA)
     logging.info("z = %g: %.2f kpc per arcsec; M_UV = %g -> %.2f AB; median r_e at 27 mag %.3f arcsec; m* = %.2f AB",
                  Z, kpc_per_arcsec, M0, m0, re27, lf.m_star)
 
     args.out.mkdir(parents=True, exist_ok=True)
+    # completeness per true magnitude and depth range: weights of the size prior only
     comp = completeness_table(sets, cfg, model.noise, prior, SNR_CUT)
+    # observed magnitudes of SExtractor Kron and ABC-Kron for every injection, built once; reweighted per call
     sample = InjectionSample.from_sets(sets, cfg, model, measured)
     from abckron.report import scored_sets
     ss, tots = scored_sets(cfg, model, sets, measured)
+    # transfer: percentiles of m_obs - m_true per true bin (LF-independent) and of m_true - m_obs per observed bin,
+    # which depends on the LF (Eddington bias), hence lf=
     trans = transfer_from_scored(ss, tots, cfg, prior, SNR_CUT, lf=lf)
+    # forward model: fraction of the LF's sources (over the injected magnitude range) detected in each observed bin;
+    # N_obs = fraction x N_true, with N_true = area x volume x integral of phi
     forward = sample.observed_fraction(prior, lf, SNR_CUT)
     comp.write(args.out / "completeness.ecsv", overwrite=True)
     trans.write(args.out / "transfer.ecsv", overwrite=True)

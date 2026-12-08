@@ -1,0 +1,47 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: reference, datatype: string}
+# - {name: arxiv, datatype: string}
+# - {name: cosmology, datatype: string}
+# - {name: z, datatype: float64}
+# - {name: M_UV, datatype: float64}
+# - {name: dM, datatype: float64}
+# - {name: phi, unit: 1 / (mag Mpc3), datatype: float64}
+# - {name: phi_err_lo, unit: 1 / (mag Mpc3), datatype: float64}
+# - {name: phi_err_hi, unit: 1 / (mag Mpc3), datatype: float64}
+# - {name: upper_limit, datatype: bool}
+# - {name: lower_limit, datatype: bool}
+# meta: !!omap
+# - {source: 'odyssey.lf.bins(key, z=7.0) (verified entries of the odyssey LF registry), copied 2026-12-08'}
+# schema: astropy-2.0
+reference arxiv cosmology z M_UV dM phi phi_err_lo phi_err_hi upper_limit lower_limit
+Bouwens+21 arXiv:2102.07775 flat70 6.8 -22.19 0.5 1e-06 2e-06 2e-06 False False
+Bouwens+21 arXiv:2102.07775 flat70 6.8 -21.69 0.5 4.1e-05 1.1e-05 1.1e-05 False False
+Bouwens+21 arXiv:2102.07775 flat70 6.8 -21.19 0.5 4.7e-05 1.5e-05 1.5e-05 False False
+Bouwens+21 arXiv:2102.07775 flat70 6.8 -20.69 0.5 0.000198 3.6e-05 3.6e-05 False False
+Bouwens+21 arXiv:2102.07775 flat70 6.8 -20.19 0.5 0.000283 6.6e-05 6.6e-05 False False
+Bouwens+21 arXiv:2102.07775 flat70 6.8 -19.69 0.5 0.000589 0.000126 0.000126 False False
+Bouwens+21 arXiv:2102.07775 flat70 6.8 -19.19 0.5 0.001172 0.000336 0.000336 False False
+Bouwens+21 arXiv:2102.07775 flat70 6.8 -18.69 0.5 0.001433 0.000419 0.000419 False False
+Bouwens+21 arXiv:2102.07775 flat70 6.8 -17.94 0.5 0.00576 0.00144 0.00144 False False
+Bouwens+21 arXiv:2102.07775 flat70 6.8 -16.94 0.5 0.00832 0.0029 0.0029 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -18.75 0.5 0.0014 0.0005 0.0005 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -18.25 0.5 0.0019 0.0006 0.0006 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -17.75 0.5 0.0027 0.0008 0.0008 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -17.25 0.5 0.009 0.0018 0.0021 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -16.75 0.5 0.013 0.003 0.005 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -16.25 0.5 0.013 0.004 0.007 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -15.75 0.5 0.025 0.009 0.019 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -15.25 0.5 0.03 0.015 0.032 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -14.75 0.5 0.037 0.025 0.054 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -14.25 0.5 0.098 0.063 0.156 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -13.75 0.5 0.082 0.066 0.212 False False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -13.25 0.5 0.56 nan nan True False
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -12.75 0.5 3.7 nan nan True False
+Harikane+25 arXiv:2406.18352 Planck18 7.0 -23.7 nan 2.3e-09 1.9e-09 5.3e-09 False True
+Harikane+25 arXiv:2406.18352 Planck18 7.0 -23.2 nan 1.6e-07 1.3e-07 3.7e-07 False False
+Harikane+25 arXiv:2406.18352 Planck18 7.0 -22.7 nan 4.8e-07 2.6e-07 4.5999999999999994e-07 False False
+Harikane+25 arXiv:2406.18352 Planck18 7.0 -22.2 nan 1.1e-06 4e-07 4e-07 False True
+Harikane+25 arXiv:2406.18352 Planck18 7.0 -21.7 nan 2.4e-05 1.7e-05 3.3e-05 False True
+Harikane+25 arXiv:2406.18352 Planck18 7.0 -21.2 nan 1.2e-05 1.1000000000000001e-05 2.8e-05 False True

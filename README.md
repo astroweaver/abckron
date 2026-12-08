@@ -8,9 +8,10 @@ summary statistics; the 100 injections nearest to a source in these measurements
 local-linear regression adjusts to the measurements of the source.
 
 Flux boosting by noise, light from neighbors and light missed in the outskirts of extended galaxies are thereby
-calibrated on sources of known flux. In injection tests on three fields, the fraction of sources at S/N >= 7 whose
-total flux is more than 4 times too high drops from 5.12% for the SExtractor Kron total to 0.19%, and the fraction
-more than 2 times too high from 14.01% to 1.59%.
+calibrated on sources of known flux. The same injections give completeness and magnitude-transfer functions that
+include blending and neighbor light, for luminosity functions (`examples/completeness/`). In injection tests on
+three fields, the fraction of sources at S/N >= 7 whose total flux is more than 4 times too high drops from 5.12%
+for the SExtractor Kron total to 0.19%, and the fraction more than 2 times too high from 14.01% to 1.59%.
 
 ## Method
 

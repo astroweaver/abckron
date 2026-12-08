@@ -1,0 +1,17 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: reference, datatype: string}
+# - {name: arxiv, datatype: string}
+# - {name: cosmology, datatype: string}
+# - {name: z, datatype: float64}
+# - {name: log_phi_star, unit: Mpc-3 mag-1, datatype: float64}
+# - {name: M_star, datatype: float64}
+# - {name: alpha, datatype: float64}
+# meta: {source: 'odyssey.lf.get(key).params(z) for bouwens21_fits (z = 6.8) and bouwens22_fits (z = 7.0), verified entries
+#     of the odyssey LF registry, copied 2026-12-08. Schechter function in absolute UV magnitude, phi per magnitude.
+#     flat70: flat LCDM, H0 = 70, Omega_m = 0.3.'}
+# schema: astropy-2.0
+reference arxiv cosmology z log_phi_star M_star alpha
+Bouwens+21 arXiv:2102.07775 flat70 6.8 -3.721246 -21.15 -2.06
+Bouwens+22 arXiv:2205.11526 flat70 7.0 -3.69897 -21.13 -2.05

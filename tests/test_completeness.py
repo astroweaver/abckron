@@ -62,3 +62,18 @@ def test_completeness_table_bins_a_step(monkeypatch: pytest.MonkeyPatch) -> None
     allrows = out[out["depth_lo"] == out["depth_lo"].min()][:3]
     assert list(allrows["completeness"]) == [1.0, 1.0, 0.0]
     assert set(np.round(out["n_eff"]).astype(int)) and len(out) == 3 * 4
+
+
+def test_transfer_matrix_rows_sum_to_completeness() -> None:
+    from abckron.completeness import InjectionSample
+    cfg = Config()
+    t = _design_table(20000, seed=4)
+    m = np.asarray(t["mag_total"])
+    t["snr"] = np.where(m < 28.0, 10.0, 1.0)
+    t["m_obs_abc_kron"] = m + np.random.default_rng(5).normal(0, 0.1, m.size)
+    t["true_depth"] = 1.0
+    s = InjectionSample(cfg, t)
+    edges = np.arange(25.0, 29.01, 0.5)
+    T, n_eff = s.transfer_matrix(SizePrior(0.15, 0.35, 0.07), edges, np.arange(24.0, 30.01, 0.25))
+    assert np.allclose(T.sum(1), [1, 1, 1, 1, 1, 1, 0, 0], atol=0.02)
+    assert np.all(n_eff > 100)
