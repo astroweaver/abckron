@@ -185,15 +185,20 @@ python ../completeness/uv_lf_photoz.py primer-uds --z 6 --out uv_lf_z6
 *Left: z ~ 6 UV LF of the section (filled circles: N / (V dM C) per bin of observed M_UV, with C >= 50%; open:
 C < 50%; blue: forward-model fit and its 68% region; open squares: the Bouwens+21 bins that anchor the bright end)
 with the literature. Right:
-observed counts against LW magnitude (solid: ABC-Kron totals; dashed: DJA's Kron totals of the same galaxies) and
-the forward model of the best fit.*
+observed counts against LW magnitude for the same galaxies with three totals (solid: ABC-Kron; dashed: SExtractor
+Kron, i.e. Kron flux / EE at the Kron radius, floored at the aperture total; dotted: DJA, 0.5" aperture times DJA's
+aperture correction) and the forward model of the best fit.*
 
 The binned estimate follows Bouwens+21 and +22 down to M_UV = -17.75. The fit gives M* = -20.47 (68%: -20.85 to
 -20.13), log phi* = -2.79 (-3.19 to -2.52) and alpha = -1.22 (-1.60 to -0.81), against M* = -20.93, alpha = -1.93 of
 Bouwens+21; anchored with all five Bouwens+21 bins brighter than -20.5 (`--anchor-brighter -20.5`), M* = -20.71 and
 alpha = -1.53.
-Between M_UV = -21.5 and -20.5 the section's few bright galaxies lie above the literature and raise phi there. The
-DJA Kron totals of the same galaxies give a similar magnitude distribution as ABC-Kron's.
+Between M_UV = -21.5 and -20.5 the section's few bright galaxies lie above the literature and raise phi there.
+
+For the 57 galaxies, the SExtractor Kron total differs from ABC-Kron's by a median of -0.01 mag, with a tail to bright
+values (16-84%: -0.46 to +0.08 mag; 8 galaxies more than 0.5 mag brighter): the boosting by neighbor light and noise
+that the injections measure. DJA's totals are a median 0.22 mag fainter than ABC-Kron's (their aperture correction is
+smaller).
 
 The faint-end slope depends on the redshift selection, which the injections do not model. Requiring also a
 well-constrained redshift (`--z-quality`: 16th and 84th percentiles within 0.5 of the bin edges) keeps 34 of the 57

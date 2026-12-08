@@ -115,9 +115,18 @@ def select(st: dict, cfg, model, z_lo: float, z_hi: float, uv_band: str, z_quali
     f_uv = np.asarray(dja[f"{uv_band}_flux_aper_1"], float)[k]
     t_lw = np.asarray(totals["total"], float)[i]
     m_uv = ab(t_lw * f_uv / lw_stack("flux_aper_1", "fluxerr_aper_1"))
+    # the SExtractor Kron total of the same galaxies (Kron flux / EE at the Kron radius, floored at the aperture total)
+    from abckron.compare import production_total
+    from abckron.inputs import use_aper_index
+    from abckron.report import _aperpy_ee
+    m = measured[i]
+    idx = use_aper_index(np.asarray(m["tnpix"], float), cfg.photometry.aperture_diameters_arcsec, cfg.field.pixel_scale_arcsec)
+    fap = np.stack([np.asarray(m[c], float) for c in cfg.aperture_columns], 1)
+    sk = production_total(fap, np.asarray(m["f_auto"], float), np.asarray(m["r_kron_circ"], float), idx,
+                          np.asarray(cfg.aperture_radii_pix, float), _aperpy_ee(cfg, model))["total"]
     out = Table({"det_id": np.asarray(totals["det_id"])[i], "z_phot": z[i], "m_lw": ab(t_lw), "m_uv": m_uv,
-                 "M_UV": m_uv - dm_k(z[i]), "snr": snr[i],
-                 "m_lw_dja_kron": ab(1e3 * lw_stack("tot_1", "etot_1"))})       # DJA Kron total (uJy -> nJy)
+                 "M_UV": m_uv - dm_k(z[i]), "snr": snr[i], "m_lw_sextractor_kron": ab(sk),
+                 "m_lw_dja": ab(1e3 * lw_stack("tot_1", "etot_1"))})       # DJA aperture x apcorr total (uJy -> nJy)
     info = {"n_detected_snr5": int(np.sum((snr >= SNR_CUT) & np.asarray(totals["selected"], bool))),
             "n_matched": int(match.sum()), "n_selected": int(sel.sum())}
     return out, info
@@ -239,8 +248,10 @@ def main() -> None:
                 f"{area_sr * (180 / np.pi * 60) ** 2:.1f} arcmin^2", fontsize=9)
     mo = 0.5 * (o_edges[:-1] + o_edges[1:])
     b.step(mo, counts, where="mid", color="k", lw=1.4, label="observed, ABC-Kron total (LW)")
-    dja_counts, _ = np.histogram(sample["m_lw_dja_kron"], bins=o_edges)
-    b.step(mo, dja_counts, where="mid", color="k", lw=1.2, ls="--", label="same galaxies, DJA Kron total (LW)")
+    sk_counts, _ = np.histogram(sample["m_lw_sextractor_kron"], bins=o_edges)
+    b.step(mo, sk_counts, where="mid", color="k", lw=1.2, ls="--", label="same galaxies, SExtractor Kron total (LW)")
+    dja_counts, _ = np.histogram(sample["m_lw_dja"], bins=o_edges)
+    b.step(mo, dja_counts, where="mid", color="0.55", lw=1.0, ls=":", label="same galaxies, DJA total (LW)")
     b.step(mo, expected(best.x), where="mid", color="#1d2bd8", lw=1.4, label="forward model, best fit")
     b.plot(m_true, volume * schechter_mag(m_true - dm_k(z_mid), *best.x) * 0.25, color="0.5", lw=1.0, ls="--",
            label="intrinsic (same fit)")
