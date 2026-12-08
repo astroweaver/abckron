@@ -186,8 +186,12 @@ the anchor bins (squares) and the literature. Bottom: summed P(z) per 0.25 mag o
 ABC-Kron total (solid black) and the SExtractor Kron total of the same galaxies (dashed), with the best fit (blue),
 Bouwens+21 through the same transfer (green) and the intrinsic best fit (gray).*
 
-Each galaxy counts with P(z in bin) from DJA's p(z) (no magnitude prior); galaxies with z_phot < z_lo - 1 are
-excluded. M*, alpha and phi* are free.
+Counting: each galaxy contributes its probability P(z in bin) from DJA's p(z) (no magnitude prior), not 1 or 0; a
+galaxy with P = 0.4 counts 0.4. There is no further correction to these sums: the probability that a galaxy in the
+bin has outside the bin is not added back, and the tails of galaxies outside the bin are not removed. For calibrated
+p(z) the two cancel on average and the sum estimates the true number; without a prior the p(z) are not calibrated.
+Galaxies with z_phot < z_lo - 1 are rejected (their P is set to 0), because many faint lower-redshift galaxies have
+a small p(z) tail into the bin. M*, alpha and phi* are free.
 
 | | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
@@ -235,6 +239,11 @@ How it is computed:
 - Transfer matrix: from set A over the window z_lo - 0.5 to z_hi + 0.5, weighted to the size prior and the comoving
   volume; the model counts are V_window x T x phi. Fit as above, with M* fixed to Bouwens+21; at z ~ 8 (8 galaxies)
   alpha is fixed to the z ~ 7 fit.
+
+k is the noise scale of the simulation: each injected band gets Gaussian noise of k times the DJA catalog error,
+while the eazy-py fit is given the catalog error. Catalog errors from weight maps can miss the correlated noise of the
+mosaics; larger k scatters more lower-redshift galaxies into the bin and raises the contaminants. The p(z) widths of
+the real DJA sources allow k = 1.0-1.25, so both are given.
 
 Results (k = 1.0, and k = 1.25 in brackets):
 
