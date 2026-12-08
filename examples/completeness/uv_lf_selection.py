@@ -77,6 +77,8 @@ Z_TRUE = (4.5, 9.5)
 Z_CELLS = np.round(np.arange(Z_TRUE[0], Z_TRUE[1] + 1e-9, 0.1), 2)
 M_EDGES = np.arange(-22.5, -17.49, 0.5)
 M_TRUE_EDGES = np.arange(-24.0, -14.99, 0.25)    # true M_UV of the transfer matrix
+ALPHA_FROM_PREVIOUS_BIN = (8,)                   # too few galaxies for alpha: fixed to the fit of the bin below
+WINDOW_MARGIN = 0.5             # galaxies within this of the bin edges belong to the sample; beyond: contaminants
 M_LW_EDGES = np.arange(24.0, 30.01, 0.5)
 CATALOG_EDGES = np.round(np.arange(24.0, 30.01, 0.25), 2)
 DONOR_SNR = 15.0                # set B: donor SEDs from sources with LW S/N >= 3 x the detection cut
@@ -86,9 +88,9 @@ SELECTIONS = {"zphot_plow": "z_phot in bin, P(z < z_lo) < 0.16",     # the same 
 FULL_KEY = {"zphot_plow": "z_phot in bin and P(z < z_lo) < 0.16, full selection", "zphot_p50": "z_phot in bin and P >= 0.5, full selection", "zphot": "z_phot in bin, full selection"}
 SELECTION_KEY = {v: k for k, v in FULL_KEY.items()}
 SELECTIONS_LABEL = {FULL_KEY[k]: v for k, v in SELECTIONS.items()}
-PRIMARY = "z_phot in bin and P(z < z_lo) < 0.16, full selection"
+PRIMARY = "z_phot in bin and P >= 0.5, full selection"
 METHODS = {PRIMARY: ("k", "o", "k"),                                       # color, marker, face color
-           "z_phot in bin and P >= 0.5, full selection": ("#1d2bd8", "D", "none"),
+           "z_phot in bin and P(z < z_lo) < 0.16, full selection": ("#1d2bd8", "D", "none"),
            "summed P(z), detection only (short cut)": ("#d1495b", "s", "none")}
 
 
@@ -135,6 +137,39 @@ def solve_migration(w_inj: np.ndarray, true_class: np.ndarray, k_inj: np.ndarray
     return {"T": T, "n_true": n_true, "n_obs": n_obs}
 
 
+def window_split(T_bin: np.ndarray, n_true: np.ndarray, rate_half: np.ndarray, z_lo: float, z_hi: float,
+                 cosmo: object, margin: float = WINDOW_MARGIN) -> dict[str, np.ndarray]:
+    """Split the galaxies selected into a bin into the sample (true z within margin of the bin) and contaminants.
+
+    Args:
+        T_bin: (n_mag, nc) fraction of each true class (CLASS_EDGES) selected into the bin, per LW magnitude.
+        n_true: (n_mag, nc) true class counts of the migration solution.
+        rate_half: (n_mag, 2 (nc - 1)) fraction of each half class (0.5 wide, set A) selected into the bin; NaN
+            where too few injections (the class rate is used).
+        z_lo, z_hi: the bin; the sample window is z_lo - margin to z_hi + margin.
+        cosmo: cosmology, for the comoving volume of each half class.
+
+    Returns:
+        per LW magnitude: "sample", "below" (true z < z_lo - margin) and "above" (true z > z_hi + margin).
+    """
+    edges = np.asarray(CLASS_EDGES)
+    out = {k: np.zeros(n_true.shape[0]) for k in ("sample", "below", "above")}
+    out["below"] += T_bin[:, 0] * n_true[:, 0]                       # z < 4.5: always below the window
+    for i in range(1, len(edges) - 1):
+        a, b = edges[i], edges[i + 1]
+        v = np.diff(cosmo.comoving_volume([a, 0.5 * (a + b), b]).value)
+        for h, (za, zb) in enumerate(((a, 0.5 * (a + b)), (0.5 * (a + b), b))):
+            r = rate_half[:, 2 * (i - 1) + h]
+            part = n_true[:, i] * v[h] / v.sum() * np.where(np.isfinite(r), r, T_bin[:, i])
+            if zb <= z_lo - margin + 1e-9:
+                out["below"] += part
+            elif za >= z_hi + margin - 1e-9:
+                out["above"] += part
+            else:
+                out["sample"] += part
+    return out
+
+
 def fit_schechter(counts: np.ndarray, expected: Callable[[float, float], np.ndarray], anchor: Table,
                   m_star: float | None = None, alpha: float | None = None) -> dict[str, float | list[float]]:
     """Schechter fit by Poisson (Cash) likelihood: the counts per observed M_UV bin against the model's expected
@@ -174,12 +209,18 @@ def fit_schechter(counts: np.ndarray, expected: Callable[[float, float], np.ndar
             "alpha_68": [float(al_grid[jj].min()), float(al_grid[jj].max())]}
 
 
-def interloper_split(by_class: dict[str, float], z_lo: float) -> float:
-    """Contaminants with true z < z_lo - 1 (interlopers), from the per-class contributions of the migration solution;
-    the rest come from the neighboring bins."""
-    def upper(name: str) -> float:
-        return 4.5 if name.startswith("z <") else float(name.split("-")[1])
-    return float(sum(v for k, v in by_class.items() if upper(k) <= z_lo - 1 + 1e-9))
+def half_class_rates(w_bin: np.ndarray, z_true: np.ndarray, k_mag: np.ndarray, n_mag: int) -> np.ndarray:
+    """Fraction of set-A injections selected into a bin per LW magnitude and half class (0.5 wide, 4.5-9.5); NaN with
+    fewer than 10 injections."""
+    halves = np.arange(CLASS_EDGES[1], CLASS_EDGES[-1] + 1e-9, 0.5)
+    h = np.digitize(z_true, halves) - 1
+    out = np.full((n_mag, len(halves) - 1), np.nan)
+    for im in range(n_mag):
+        for j in range(len(halves) - 1):
+            rows = (k_mag == im) & (h == j)
+            if rows.sum() >= 10:
+                out[im, j] = w_bin[rows].mean()
+    return out
 
 
 def binned_schechter(m_edges: np.ndarray) -> Callable[[float, float], np.ndarray]:
@@ -387,14 +428,16 @@ def main() -> None:
         for k in SELECTIONS:
             T, n_true, n_obs = migration[k]["T"], migration[k]["n_true"], migration[k]["n_obs"]
             contrib = T[:, jb, :] * n_true                                 # (m, true class) into the bin
-            purity = np.clip(np.nan_to_num(ratio(contrib[:, jb], n_obs[:, jb])), 0.0, 1.0)
+            rate_half = half_class_rates(w_a[k][:, jb], z_a[d], k_m[:d.size], len(m_mid))
+            split = window_split(T[:, jb, :], n_true, rate_half, z_lo, z_hi, COSMO)
+            purity = np.clip(np.nan_to_num(ratio(split["sample"], n_obs[:, jb])), 0.0, 1.0)
             clean[k] = w_real[k][:, jb] * matched * np.interp(m_real, m_mid, purity)
-            names = ["z < 4.5"] + [f"{a:g}-{b:g}" for a, b in itertools.pairwise(edges[1:])]
-            budget[k] = {"n_real": n_obs[:, jb].tolist(), "true_in_bin": contrib[:, jb].tolist(),
-                         "interlopers": (contrib.sum(1) - contrib[:, jb]).tolist(), "purity": purity.tolist(),
-                         "n_total": float(n_obs[:, jb].sum()),
-                         "interlopers_total": float(contrib.sum() - contrib[:, jb].sum()),
-                         "by_class": {names[i]: float(contrib[:, i].sum()) for i in range(nc) if i != jb},
+            cont = split["below"] + split["above"]
+            budget[k] = {"n_real": n_obs[:, jb].tolist(), "sample": split["sample"].tolist(),
+                         "interlopers": cont.tolist(), "purity": purity.tolist(), "n_total": float(n_obs[:, jb].sum()),
+                         "interlopers_total": float(cont.sum()),
+                         "by_class": {f"z < {z_lo - WINDOW_MARGIN:g}": float(split["below"].sum()),
+                                      f"z > {z_hi + WINDOW_MARGIN:g}": float(split["above"].sum())},
                          "model_over_real": float(contrib.sum() / max(n_obs[:, jb].sum(), 1e-300))}
         counts = {FULL_KEY[k]: binned(M_real, clean[k], M_EDGES) for k in SELECTIONS}
         counts.update({"summed P(z), detection only (short cut)": binned(M_real, w_real["pzcut"][:, jb] * matched,
@@ -409,18 +452,25 @@ def main() -> None:
         M_obs_a = m_inj + dm_obs - color - dm_k(z_mid)
         in_lib = (z_a >= z_lo) & (z_a < z_hi) & detected & (m_inj < 28.0)
         color_lib = float(np.median(m_inj[in_lib] - (M_a[in_lib] + dm_k(z_a[in_lib]))))
-        in_z = (z_a >= z_lo) & (z_a < z_hi)
+        in_z = (z_a >= z_lo - WINDOW_MARGIN) & (z_a < z_hi + WINDOW_MARGIN)   # the sample window
+        dvdz = COSMO.differential_comoving_volume(z_a).value                    # uniform z_a, weighted to volume
         mt = 0.5 * (M_TRUE_EDGES[1:] + M_TRUE_EDGES[:-1])
-        v_bin = float((COSMO.comoving_volume(z_hi) - COSMO.comoving_volume(z_lo)).to_value(u.Mpc ** 3)
-                      * area / (4 * np.pi * (180 * 60 / np.pi) ** 2))
+        sky = area / (4 * np.pi * (180 * 60 / np.pi) ** 2)
+        v_bin = float((COSMO.comoving_volume(z_hi + WINDOW_MARGIN)
+                       - COSMO.comoving_volume(z_lo - WINDOW_MARGIN)).to_value(u.Mpc ** 3) * sky)
+        # the short cut corrects for detection only: true z in the bin and the volume of the bin
+        in_bin = (z_a >= z_lo) & (z_a < z_hi)
+        volume = {"summed P(z), detection only (short cut)": float((COSMO.comoving_volume(z_hi) - COSMO.comoving_volume(z_lo)).to_value(u.Mpc ** 3) * sky)}
         transfer = {}
         for k, s_k in {**{FULL_KEY[k]: w_a[k][:, jb] for k in SELECTIONS},
                        "summed P(z), detection only (short cut)": np.ones(d.size)}.items():
             s_full = np.zeros(len(inj))
             s_full[d] = s_k
-            num, _, _ = np.histogram2d(M_obs_a[in_z], M_true[in_z], bins=(M_EDGES, M_TRUE_EDGES),
-                                       weights=(w * f_inj * s_full)[in_z])
-            den, _ = np.histogram(M_true[in_z], bins=M_TRUE_EDGES, weights=w[in_z])
+            sel_z = in_bin if k == "summed P(z), detection only (short cut)" else in_z
+            volume.setdefault(k, v_bin)
+            num, _, _ = np.histogram2d(M_obs_a[sel_z], M_true[sel_z], bins=(M_EDGES, M_TRUE_EDGES),
+                                       weights=(w * dvdz * f_inj * s_full)[sel_z])
+            den, _ = np.histogram(M_true[sel_z], bins=M_TRUE_EDGES, weights=(w * dvdz)[sel_z])
             transfer[k] = np.nan_to_num(num / np.where(den > 0, den, np.inf)[None, :])
         dmt = np.diff(M_TRUE_EDGES)
 
@@ -428,12 +478,13 @@ def main() -> None:
                     ) -> Callable[[float, float], np.ndarray]:
             return lambda ms, al: v * T @ (schechter_mag(mt, 0.0, ms, al) * dmt)
 
-        fits_ = {k: fit_schechter(counts[k], forward(T), lit_b[:ANCHOR_N]) for k, T in transfer.items()}
-        fits_fixed = {k: fit_schechter(counts[k], forward(T), lit_b[:ANCHOR_N], m_star=float(ref["M_star"]))
+        fits_ = {k: fit_schechter(counts[k], forward(T, volume[k]), lit_b[:ANCHOR_N]) for k, T in transfer.items()}
+        fits_fixed = {k: fit_schechter(counts[k], forward(T, volume[k]), lit_b[:ANCHOR_N], m_star=float(ref["M_star"]))
                       for k, T in transfer.items()}
         # the faint-end slope of the previous bin, for bins with too few galaxies to constrain it (z ~ 8)
-        fits_alpha_prev = ({k: fit_schechter(counts[k], forward(T), lit_b[:ANCHOR_N], m_star=float(ref["M_star"]),
-                                             alpha=alpha_prev[k]) for k, T in transfer.items()} if alpha_prev else {})
+        fits_alpha_prev = ({k: fit_schechter(counts[k], forward(T, volume[k]), lit_b[:ANCHOR_N], m_star=float(ref["M_star"]),
+                                             alpha=alpha_prev[k]) for k, T in transfer.items()}
+                           if zbin in ALPHA_FROM_PREVIOUS_BIN else {})
         alpha_prev = {k: f["alpha"] for k, f in fits_fixed.items()}
         fits_["Bouwens+21 bins only (fitter check)"] = fit_schechter(np.zeros(0), lambda ms, al: np.zeros(0), lit_b)
         # binned points: the counts over the best model's expected counts, times the best model
@@ -444,13 +495,13 @@ def main() -> None:
                "summed P(z), detection only (short cut)": counts["summed P(z), detection only (short cut)"]}
         for k, T in transfer.items():
             f = fits_alpha_prev.get(k) or fits_fixed[k]
-            mu = v_bin * T @ (schechter_mag(mt, f["log_phi_star"], f["M_star"], f["alpha"]) * dmt)
+            mu = volume[k] * T @ (schechter_mag(mt, f["log_phi_star"], f["M_star"], f["alpha"]) * dmt)
             intrinsic = bins_model(f["M_star"], f["alpha"]) * 10 ** f["log_phi_star"]
             phi[k] = ratio(counts[k], mu) * intrinsic / dM
             model[k] = {"raw_counts": raw[k].tolist(), "interlopers": (raw[k] - counts[k]).tolist(),
                         "expected": mu.tolist(),
-                        "expected_bouwens21": (v_bin * T @ (literature_phi(ref, mt) * dmt)).tolist(),
-                        "completeness": ratio(mu, v_bin * intrinsic).tolist()}
+                        "expected_bouwens21": (volume[k] * T @ (literature_phi(ref, mt) * dmt)).tolist(),
+                        "completeness": ratio(mu, volume[k] * intrinsic).tolist()}
         Mc = 0.5 * (M_EDGES[1:] + M_EDGES[:-1])
         phi_ref = literature_phi(ref, Mc)
         faint = Mc > -20.5
@@ -461,7 +512,7 @@ def main() -> None:
              "m_lw": m_mid.tolist(), "budget": budget, "phi": {k: v.tolist() for k, v in phi.items()},
              "phi_bouwens21": phi_ref.tolist(), "faint_end_dex_vs_bouwens21": dex, "schechter": fits_,
              "schechter_mstar_fixed": fits_fixed, "schechter_alpha_of_previous_bin": fits_alpha_prev,
-             "model": model, "volume_Mpc3": v_bin,
+             "model": model, "volume_Mpc3": volume,
              "color_lw_minus_uv": {"data": color, "set_a_library": color_lib},
              "bouwens21_published": {"log_phi_star": float(ref["log_phi_star"]), "M_star": float(ref["M_star"]),
                                      "alpha": float(ref["alpha"])}}
@@ -515,10 +566,8 @@ def plot(results: list[dict], path: Path) -> None:
                                 ("zphot", "0.5", "^", "z_phot only")):
             bud = r["budget"][k]
             b.step(m, bud["n_real"], where="mid", c=col, label=f"{lab}: real ({bud['n_total']:.0f})")
-            low = interloper_split(bud["by_class"], z_lo)
             b.plot(m, bud["interlopers"], mk + "--", c=col, mfc="none", ms=4,
-                   label=f"{lab}: interlopers z < {z_lo - 1:g} ({low:.0f}) + neighboring bins "
-                         f"({bud['interlopers_total'] - low:.0f})")
+                   label=f"{lab}: contaminants, " + ", ".join(f"true {c} ({v:.1f})" for c, v in bud["by_class"].items()))
         b.set_yscale("log")
         b.set_ylim(0.1, 300)
         b.set_xlim(24, 30)
@@ -538,7 +587,7 @@ def plot(results: list[dict], path: Path) -> None:
                label=f"Bouwens+21 (alpha {b21['alpha']:.2f})")
         e.errorbar(lit_b["M_UV"], lit_b["phi"], yerr=[lit_b["phi_err_lo"], lit_b["phi_err_hi"]], fmt="s", c="0.45",
                    mfc="none", ms=4, lw=0.8, label="Bouwens+21 bins (first two: anchors)")
-        for k, ls in ((PRIMARY, "-"), ("z_phot in bin and P >= 0.5, full selection", "--")):
+        for k, ls in ((PRIMARY, "-"), ("z_phot in bin and P(z < z_lo) < 0.16, full selection", "--")):
             f = r["schechter_mstar_fixed"][k]
             e.plot(Mg, schechter_mag(Mg, f["log_phi_star"], f["M_star"], f["alpha"]), c=METHODS[k][0], lw=1.2,
                    ls=ls, label=f"fit (M* of Bouwens+21), {k.split(',')[0]}: alpha {f['alpha']:.2f} "
@@ -610,19 +659,18 @@ def plot_lf(results: list[dict], path: Path, key: str, area: float) -> None:
         a.set_ylabel("phi (Mpc^-3 mag^-1)")
         a.legend(fontsize=6, frameon=False, loc="upper left")
         if "log_phi_star_68" in f:
-            a.set_title(f"z = {z_lo:g}-{z_hi:g}: M* = {f['M_star']:.2f}, alpha = {f['alpha']:.2f} (fixed, previous bin), "
+            a.set_title(f"z = {z_lo:g}-{z_hi:g}: M*, alpha = {f['M_star']:.2f}, {f['alpha']:.2f} (fixed: z ~ {zbin - 1}), "
                         f"log phi* = {f['log_phi_star']:.2f} [{f['log_phi_star_68'][0]:.2f}, "
-                        f"{f['log_phi_star_68'][1]:.2f}]", fontsize=8.5)
+                        f"{f['log_phi_star_68'][1]:.2f}]", fontsize=8)
         else:
             a.set_title(f"z = {z_lo:g}-{z_hi:g}: M* = {f['M_star']:.2f} (fixed), alpha = {f['alpha']:.2f} "
                         f"[{f['alpha_68'][0]:.2f}, {f['alpha_68'][1]:.2f}]", fontsize=9)
         md = r["model"][key]
         raw, intl = np.asarray(md["raw_counts"]), np.asarray(md["interlopers"])
         b.step(M, raw, where="mid", color="k", lw=1.4, label="selected, ABC-Kron total")
-        low = interloper_split(r["budget"][SELECTION_KEY[key]]["by_class"], z_lo)
+        bc = r["budget"][SELECTION_KEY[key]]["by_class"]
         b.step(M, intl, where="mid", color="0.5", lw=1.0, ls="--",
-               label=f"of which contaminants: interlopers z < {z_lo - 1:g} ({low:.0f}), neighboring bins "
-                     f"({intl.sum() - low:.0f})")
+               label="of which contaminants: " + ", ".join(f"true {c} ({v:.1f})" for c, v in bc.items()))
         b.step(M, np.asarray(md["expected"]) + intl, where="mid", color="#1d2bd8", lw=1.4,
                label="forward model, best fit, plus contaminants")
         b.step(M, np.asarray(md["expected_bouwens21"]) + intl, where="mid", color=LIT_STYLE[ANCHOR][0], lw=1.0,
@@ -632,7 +680,7 @@ def plot_lf(results: list[dict], path: Path, key: str, area: float) -> None:
         b.set_xlabel("observed M_UV (AB), from the LW total")
         b.set_ylabel("galaxies per 0.5 mag (" + SELECTIONS_LABEL[key] + ")")
         b.legend(fontsize=6.5, frameon=False, loc="upper left")
-        b.set_title(f"N = {raw.sum():.0f} in {area:.1f} arcmin^2, of which {intl.sum():.0f} contaminants", fontsize=9)
+        b.set_title(f"N = {raw.sum():.0f} in {area:.1f} arcmin^2, of which {intl.sum():.1f} contaminants", fontsize=9)
     fig.tight_layout()
     fig.savefig(path, dpi=120)
     plt.close(fig)

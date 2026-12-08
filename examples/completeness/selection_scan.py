@@ -5,13 +5,17 @@ low-redshift tail) and P(z in bin) >= t_bin. The same cuts are applied to the re
 For each selection and redshift bin the scan gives:
 
   N            real galaxies selected;
-  contaminants from the migration solution (true z outside the bin), for two injected noise scales k;
+  contaminants from the migration solution: true z below z_lo - 0.5 or above z_hi + 0.5 (galaxies within 0.5 of
+               the bin belong to the sample), for two injected noise scales k;
   model/real   the migration model's class counts over the observed ones (1 when the simulation can reproduce the
                data);
   C            photo-z completeness of set A at true LW magnitude 26-27 and 27.5-28.5 AB: the fraction of the
                detected injections in the DJA catalog with true z in the bin that the selection keeps;
   error        fractional error of the contaminant-corrected count, sqrt(N) / (N - N_cont) (Poisson) and
-               |N_cont(k2) - N_cont(k1)| / (N - N_cont) (noise model), added in quadrature.
+               |N_cont(k2) - N_cont(k1)| / (N - N_cont) (noise model), added in quadrature;
+  Bouwens+21   the number of selected galaxies with true z in the window z_lo - 0.5 to z_hi + 0.5 if the Bouwens+21
+               LF (at the bin center) is true: V_window sum over true M_UV of phi(M_UV) dM x the volume-weighted
+               completeness of set A (size prior, DJA catalog fraction, selection), to compare with N - N_cont.
 
 Run after two runs of uv_lf_selection.py with different --noise-scale (each writes simulation.npz):
     python selection_scan.py ../primer_uds/primer-uds --sims RUN_K1 RUN_K2 --out selection_scan
@@ -27,12 +31,36 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import astropy.units as u
 import matplotlib.pyplot as plt
 import numpy as np
-from uv_lf_photoz import REDSHIFT, SNR_CUT, detections, match_fraction, sample_weights
-from uv_lf_selection import CATALOG_EDGES, CLASS_EDGES, M_LW_EDGES, solve_migration
+from astropy.io import fits
+from astropy.table import Table
+from uv_lf_photoz import (
+    ANCHOR,
+    COSMO,
+    HERE,
+    REDSHIFT,
+    SNR_CUT,
+    detections,
+    dm_k,
+    literature_phi,
+    match_fraction,
+    sample_weights,
+)
+from uv_lf_selection import (
+    CATALOG_EDGES,
+    CLASS_EDGES,
+    M_LW_EDGES,
+    M_TRUE_EDGES,
+    WINDOW_MARGIN,
+    half_class_rates,
+    size_prior,
+    solve_migration,
+    window_split,
+)
 
-from abckron.completeness import catalog_snr
+from abckron.completeness import catalog_snr, prior_weights
 from abckron.config import load_config
 from abckron.io import read_table
 from abckron.model import EBModel
@@ -90,6 +118,22 @@ def main() -> None:
         assert np.array_equal(s["d"], np.flatnonzero(detected)), f"{path}: injections differ from this subset"
         sims.append(s)
     d = sims[0]["d"]
+    area = fits.getdata(cfg.image_path("valid")).sum() * cfg.field.pixel_scale_arcsec ** 2 / 3600.0
+    mt = 0.5 * (M_TRUE_EDGES[1:] + M_TRUE_EDGES[:-1])
+    z_real_all = np.asarray(det["z_phot"], float)
+    prior_w, color, v_bin, phi_ref = {}, {}, {}, {}
+    for zbin, zc in REDSHIFT.items():
+        z_mid = 0.5 * (zc["z_lo"] + zc["z_hi"])
+        wp = prior_weights(inj, cfg, size_prior(z_mid))
+        prior_w[zbin] = np.where(np.isfinite(wp), wp, 0.0)
+        col = m_real - np.asarray(det[f"m_uv_{zc['uv_band']}"], float)
+        ok = matched & (z_real_all >= zc["z_lo"]) & (z_real_all < zc["z_hi"]) & (m_real < 28.0) & np.isfinite(col)
+        color[zbin] = float(np.median(col[ok]))
+        v_bin[zbin] = float((COSMO.comoving_volume(zc["z_hi"] + WINDOW_MARGIN)
+                             - COSMO.comoving_volume(zc["z_lo"] - WINDOW_MARGIN)).to_value(u.Mpc ** 3)
+                            * area / (4 * np.pi * (180 * 60 / np.pi) ** 2))
+        lit = Table.read(HERE / "literature" / f"uvlf_z{zbin}_fits.ecsv")
+        phi_ref[zbin] = literature_phi(lit[lit["reference"] == ANCHOR][0], mt) * np.diff(M_TRUE_EDGES)
     m_d = m_inj[d]
     k_inj = np.digitize(np.r_[m_d, m_d], M_LW_EDGES) - 1
 
@@ -98,15 +142,27 @@ def main() -> None:
         jb = int(np.digitize(0.5 * (zc["z_lo"] + zc["z_hi"]), edges) - 1)
         w_real = weights(pc_real, z_real, t_low, t_bin)
         n_sel = float(np.sum(w_real[matched, jb]))
-        cont, model_real = [], []
+        cont, model_real, expected = [], [], []
         for s in sims:
             zml, pc, z_a, z_b = s["zml"], s["pc"], s["z_a"], s["z_b"]
             w_inj = weights(pc, zml, t_low, t_bin)
             true_class = np.r_[np.digitize(z_a[d], edges) - 1, np.where(z_b[d] < edges[1], 0, -1)]
             mig = solve_migration(w_inj, true_class, k_inj, w_real[matched], k_real[matched], len(M_LW_EDGES) - 1, nc)
             contrib = mig["T"][:, jb, :] * mig["n_true"]
-            cont.append(float(contrib.sum() - contrib[:, jb].sum()))
+            split = window_split(mig["T"][:, jb, :], mig["n_true"],
+                                 half_class_rates(w_inj[:d.size, jb], z_a[d], k_inj[:d.size], len(M_LW_EDGES) - 1),
+                                 zc["z_lo"], zc["z_hi"], COSMO)
+            cont.append(float(split["below"].sum() + split["above"].sum()))
             model_real.append(float(contrib.sum() / max(mig["n_obs"][:, jb].sum(), 1e-300)))
+            # Bouwens+21 through the same selection: completeness of set A per true M_UV, true z in the bin
+            sel_a = np.zeros(len(inj))
+            sel_a[d] = w_inj[:d.size, jb]
+            in_z = (z_a >= zc["z_lo"] - WINDOW_MARGIN) & (z_a < zc["z_hi"] + WINDOW_MARGIN)
+            dvdz = COSMO.differential_comoving_volume(z_a).value
+            M_true = m_inj - color[zbin] - dm_k(z_a)
+            num, _ = np.histogram(M_true[in_z], bins=M_TRUE_EDGES, weights=(prior_w[zbin] * dvdz * f_inj * sel_a)[in_z])
+            den, _ = np.histogram(M_true[in_z], bins=M_TRUE_EDGES, weights=(prior_w[zbin] * dvdz)[in_z])
+            expected.append(float(v_bin[zbin] * np.sum(phi_ref[zbin] * np.where(den > 0, num / np.maximum(den, 1e-300), 0))))
         # completeness of set A (reference noise scale): true z in the bin, per true LW magnitude
         s = sims[0]
         w_a = np.zeros(len(inj))
@@ -120,17 +176,20 @@ def main() -> None:
         stat = np.sqrt(n_sel) / clean if clean > 0 else np.inf
         syst = abs(cont[1] - cont[0]) / clean if clean > 0 else np.inf
         rows.append({"z": zbin, "t_low": t_low, "t_bin": t_bin, "n": n_sel, "contaminants": cont,
+                     "expected_bouwens21": expected,
                      "model_over_real": model_real, "completeness": comp, "err_stat": float(stat),
                      "err_noise_model": float(syst), "err_total": float(np.hypot(stat, syst))})
     (args.out / "selection_scan.json").write_text(json.dumps(rows, indent=1))
 
     for zbin in REDSHIFT:
         sub = sorted((r for r in rows if r["z"] == zbin), key=lambda r: r["err_total"])
-        log.info("z ~ %d: selection (P(z<z_lo) <, P(bin) >=) | N | contaminants k1, k2 | model/real | C bright, faint | "
-                 "error stat, noise model, total", zbin)
+        log.info("z ~ %d: selection (P(z<z_lo) <, P(bin) >=) | N | contaminants k1, k2 | N - contaminants k1, k2 | "
+                 "Bouwens+21 expected k1, k2 | model/real | C bright, faint | error stat, noise model, total", zbin)
         for r in sub:
-            log.info("   %.2f, %.1f | %5.1f | %5.1f %5.1f | %.2f %.2f | %.2f %.2f | %.2f %.2f %.2f", r["t_low"], r["t_bin"],
-                     r["n"], *r["contaminants"], *r["model_over_real"], r["completeness"]["bright"],
+            log.info("   %.2f, %.1f | %5.1f | %5.1f %5.1f | %5.1f %5.1f | %5.1f %5.1f | %.2f %.2f | %.2f %.2f | %.2f %.2f %.2f",
+                     r["t_low"], r["t_bin"], r["n"], *r["contaminants"], r["n"] - r["contaminants"][0],
+                     r["n"] - r["contaminants"][1], *r["expected_bouwens21"], *r["model_over_real"],
+                     r["completeness"]["bright"],
                      r["completeness"]["faint"], r["err_stat"], r["err_noise_model"], r["err_total"])
     plot(rows, args.out / "selection_scan.png")
 
