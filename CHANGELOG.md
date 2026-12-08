@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.1 (2026-12-08)
+
+- The PRIMER-UDS worked example uses a 6144 x 6144 pixel section (origin (10880, 3712) of primer-uds-grizli-v7.0,
+  same center as before; 12.9 arcmin^2 valid, 16 PSF stars); `get_dja_cutout.py` defaults to it. The DJA section
+  catalog is rebuilt by `examples/completeness/catalog/make_section_catalog.py`, and the completeness figures, the
+  z ~ 10 completeness and the z ~ 6, 7, 8 UV LFs (short cut and full photo-z selection) are rerun on it.
+- UV LF examples: Schechter fits only down to the 50% detection completeness; summed-P(z) short cut without
+  galaxies whose p(z) peak lies below z_lo - 1; full photo-z selection with P(z in bin) >= 0.5.
+- README: example of the tot_cor correction on the UNCOVER catalog. ABC-Kron totals are unchanged from 0.5.0.
+
 ## 0.5.0 (2026-12-08)
 
 - `abckron completeness`: completeness per true magnitude and local depth, and the magnitude transfer of SExtractor Kron
