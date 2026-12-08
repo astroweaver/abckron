@@ -16,8 +16,8 @@ What the script does, and why:
    bright end is not constrained by 6 arcmin^2) is mapped to observed LW magnitudes with the transfer matrix of
    ABC-Kron (completeness and scatter together, from the calibration injections) and fitted to the observed counts
    with a Poisson likelihood. phi* and alpha are free. UV and LW magnitudes are taken equal (f_nu flat, beta = -2).
-5. Comparison: Bouwens+21 (z = 6.8), Bouwens+22 (z = 7) and Harikane+25 (spectroscopic, z = 7) binned LFs and the
-   Bouwens Schechter fits (literature/, copied from verified entries of the odyssey LF registry).
+5. Comparison: Bouwens+21 (z = 6.8) and Bouwens+22 (z = 7) binned LFs and Schechter fits (literature/, copied from
+   verified entries of the odyssey LF registry). Spectroscopic LFs are lower (incomplete) and are not shown.
 
 Not included: the completeness and contamination of the photometric-redshift selection (taken as 1 and 0), and the
 variation of the distance modulus within 6.5 <= z < 7.5 in the forward model (z = 7 is used). Both matter at the

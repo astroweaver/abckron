@@ -169,8 +169,8 @@ python ../completeness/uv_lf_z7.py primer-uds --out uv_lf_z7
   r_e ~ L^0.25).
 - Forward-model fit: Schechter with M* = -21.15 fixed (Bouwens+21), log phi* and alpha fitted in observed LW
   magnitude with the transfer matrix of ABC-Kron.
-- Literature (`literature/`, with references): Bouwens+21 (z = 6.8), Bouwens+22 (z = 7) and Harikane+25
-  (spectroscopic) binned LFs and the Bouwens Schechter fits.
+- Literature (`literature/`, with references): Bouwens+21 (z = 6.8) and Bouwens+22 (z = 7) binned LFs and Schechter
+  fits.
 
 ![z ~ 7 UV LF](images/uvlf_z7.png)
 
