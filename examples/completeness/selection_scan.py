@@ -68,6 +68,7 @@ from abckron.model import EBModel
 log = logging.getLogger("selection_scan")
 T_LOW = (1.0, 0.5, 0.32, 0.16, 0.10, 0.05)      # P(z < z_lo) < t_low; 1.0: no cut
 T_BIN = (0.0, 0.3, 0.5, 0.7)                     # P(z in bin) >= t_bin; 0.0: no cut
+M_UV_LIMIT = -19.0                               # true numbers are compared for M_UV brighter than this
 
 
 def weights(p_class: np.ndarray, z_ml: np.ndarray, t_low: float, t_bin: float) -> np.ndarray:
@@ -121,7 +122,7 @@ def main() -> None:
     area = fits.getdata(cfg.image_path("valid")).sum() * cfg.field.pixel_scale_arcsec ** 2 / 3600.0
     mt = 0.5 * (M_TRUE_EDGES[1:] + M_TRUE_EDGES[:-1])
     z_real_all = np.asarray(det["z_phot"], float)
-    prior_w, color, v_bin, phi_ref = {}, {}, {}, {}
+    prior_w, color, v_bin, phi_ref, true_b21, m_lim = {}, {}, {}, {}, {}, {}
     for zbin, zc in REDSHIFT.items():
         z_mid = 0.5 * (zc["z_lo"] + zc["z_hi"])
         wp = prior_weights(inj, cfg, size_prior(z_mid))
@@ -134,6 +135,13 @@ def main() -> None:
                             * area / (4 * np.pi * (180 * 60 / np.pi) ** 2))
         lit = Table.read(HERE / "literature" / f"uvlf_z{zbin}_fits.ecsv")
         phi_ref[zbin] = literature_phi(lit[lit["reference"] == ANCHOR][0], mt) * np.diff(M_TRUE_EDGES)
+        # true number of galaxies in the bin brighter than M_UV_LIMIT under Bouwens+21, and the LW magnitude limit
+        v_only = float((COSMO.comoving_volume(zc["z_hi"]) - COSMO.comoving_volume(zc["z_lo"])).to_value(u.Mpc ** 3)
+                       * area / (4 * np.pi * (180 * 60 / np.pi) ** 2))
+        # the LW bin edge nearest to M_UV_LIMIT, and the true M_UV it corresponds to
+        m_edge = M_LW_EDGES[np.argmin(np.abs(M_LW_EDGES - (M_UV_LIMIT + dm_k(z_mid) + color[zbin])))]
+        m_lim[zbin] = float(m_edge)
+        true_b21[zbin] = float(v_only * np.sum(phi_ref[zbin][mt < m_edge - color[zbin] - dm_k(z_mid)]))
     m_d = m_inj[d]
     k_inj = np.digitize(np.r_[m_d, m_d], M_LW_EDGES) - 1
 
@@ -142,7 +150,7 @@ def main() -> None:
         jb = int(np.digitize(0.5 * (zc["z_lo"] + zc["z_hi"]), edges) - 1)
         w_real = weights(pc_real, z_real, t_low, t_bin)
         n_sel = float(np.sum(w_real[matched, jb]))
-        cont, model_real, expected = [], [], []
+        cont, model_real, expected, true_ours = [], [], [], []
         for s in sims:
             zml, pc, z_a, z_b = s["zml"], s["pc"], s["z_a"], s["z_b"]
             w_inj = weights(pc, zml, t_low, t_bin)
@@ -163,6 +171,17 @@ def main() -> None:
             num, _ = np.histogram(M_true[in_z], bins=M_TRUE_EDGES, weights=(prior_w[zbin] * dvdz * f_inj * sel_a)[in_z])
             den, _ = np.histogram(M_true[in_z], bins=M_TRUE_EDGES, weights=(prior_w[zbin] * dvdz)[in_z])
             expected.append(float(v_bin[zbin] * np.sum(phi_ref[zbin] * np.where(den > 0, num / np.maximum(den, 1e-300), 0))))
+            # true number in the bin brighter than the LW limit: Bouwens+21 through the same selection into observed LW
+            # magnitude gives the Bouwens+21-weighted completeness C_eff; then N_true = (selected - contaminants) / C_eff
+            m_obs = np.nan_to_num(m_inj + s["dm_obs"], nan=99.0)
+            num2, _, _ = np.histogram2d(m_obs[in_z], M_true[in_z], bins=(M_LW_EDGES, M_TRUE_EDGES),
+                                        weights=(prior_w[zbin] * dvdz * f_inj * sel_a)[in_z])
+            T_m = num2 / np.where(den > 0, den, np.inf)[None, :]
+            use = M_LW_EDGES[1:] <= m_lim[zbin] + 1e-9
+            b21_sel = float(v_bin[zbin] * np.sum((T_m @ phi_ref[zbin])[use]))
+            clean_m = mig["n_obs"][:, jb] - split["below"] - split["above"]
+            c_eff = b21_sel / true_b21[zbin]
+            true_ours.append([float(np.sum(clean_m[use])), b21_sel, float(np.sum(clean_m[use]) / c_eff)])
         # completeness of set A (reference noise scale): true z in the bin, per true LW magnitude
         s = sims[0]
         w_a = np.zeros(len(inj))
@@ -176,7 +195,8 @@ def main() -> None:
         stat = np.sqrt(n_sel) / clean if clean > 0 else np.inf
         syst = abs(cont[1] - cont[0]) / clean if clean > 0 else np.inf
         rows.append({"z": zbin, "t_low": t_low, "t_bin": t_bin, "n": n_sel, "contaminants": cont,
-                     "expected_bouwens21": expected,
+                     "expected_bouwens21": expected, "true_ours": true_ours, "true_bouwens21": true_b21[zbin],
+                     "m_lw_limit": m_lim[zbin],
                      "model_over_real": model_real, "completeness": comp, "err_stat": float(stat),
                      "err_noise_model": float(syst), "err_total": float(np.hypot(stat, syst))})
     (args.out / "selection_scan.json").write_text(json.dumps(rows, indent=1))

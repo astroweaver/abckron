@@ -156,212 +156,123 @@ the median r_e at 27 mag is 0.080", m* = 26.52 AB, and the PRIMER-UDS section is
 
 ## Example: UV luminosity functions at z ~ 6, 7 and 8 of the PRIMER-UDS section
 
-`uv_lf_photoz.py` derives the UV LFs of the example section at z ~ 6, 7 and 8 and compares them with the literature.
-The completeness is that of detection and of ABC-Kron's total (the injections).
+Two estimates of the UV LFs of the 6.3 arcmin^2 section, in the redshift bins 5.5-6.5, 6.5-7.5 and 7.5-8.5:
+a short cut that corrects for detection only (`uv_lf_photoz.py`), and the full forward model of the photo-z
+selection (`uv_lf_selection.py`).
 
-**Note: the redshift selection here is crude.** Each galaxy counts with DJA's P(z in bin). The photometric redshifts
-of the injected sources are not simulated, so the photo-z completeness is not measured, and there is no contamination
-analysis. "The photo-z selection function" below repeats this figure, in the same layout, with the full forward model
-(z_phot in the bin with P(z in bin) >= 0.5, photo-z completeness and contaminants from simulations).
+Common to both:
+
+- Sample: abckron detections on the LW stack (F277W+F356W+F444W) with S/N >= 5 in the color aperture (4,574),
+  matched within 0.12" to the DJA PRIMER-UDS v7.2 catalog (3,940 with a redshift). The catalog fraction f (0.90 at
+  m_LW = 27.6, 0.84 at 28.1, 0.67 at 28.6, 0.44 at 28.9) enters the completeness.
+- UV magnitude: M_UV = m_LW - color - DM(z) + 2.5 log10(1 + z), with the ABC-Kron LW total and the sample's median
+  m_LW - m_UV at m_LW < 28 (UV from F115W at z ~ 6, F150W at z ~ 7 and 8). Flat LCDM, H0 = 70, Omega_m = 0.3.
+- Completeness and magnitude scatter: the validation injections, weighted to a size prior (r_e = 0.5 kpc at
+  M_UV = -20, r_e ~ L^0.25, 0.25 dex scatter, 10% point sources).
+- Fit: Schechter function, Poisson likelihood of the counts through the transfer matrix, plus the two brightest
+  Bouwens+21 bins as anchors of the bright end. Binned points: counts divided by the expected counts of the best fit,
+  times the best fit. Literature in `literature/`.
+
+### 1. Short cut: summed P(z), detection completeness only
 
 ```bash
-python ../completeness/uv_lf_photoz.py primer-uds --z 6 7 8 --out uv_lf
+python ../completeness/uv_lf_photoz.py primer-uds --z 6 7 8 --low-z-cut 1 --out uv_lf
 ```
 
-![UV LFs at z ~ 6, 7 and 8](images/uvlf_z678.png)
+![UV LFs at z ~ 6, 7 and 8, short cut](images/uvlf_z678.png)
 
-*Top: UV LFs of the section. Filled circles: N / (V dM C f) per 0.5 mag bin of M_UV, where C f >= 50%; open circles:
-C f < 50%. Blue: forward-model fit and its 68% region. Open squares: the Bouwens+21 bins that anchor the bright end.
-Literature: Bouwens+21, Bouwens+22, and Adams+24 at z ~ 8 (bins and fits). Bottom: summed P(z) (without galaxies whose p(z) peak lies below z_lo - 1) per 0.25 mag of
-observed LW magnitude. Solid black: ABC-Kron total. Dashed black: SExtractor Kron total of the same galaxies. Blue:
-best-fit forward model. Green: the Bouwens+21 LF through the same transfer. Dashed gray: best-fit intrinsic LF.*
+*Top: LFs (filled circles where the completeness C f >= 50%, open below), the forward-model fit and its 68% region,
+the anchor bins (squares) and the literature. Bottom: summed P(z) per 0.25 mag of observed LW magnitude, for the
+ABC-Kron total (solid black) and the SExtractor Kron total of the same galaxies (dashed), with the best fit (blue),
+Bouwens+21 through the same transfer (green) and the intrinsic best fit (gray).*
 
-### How the plotted quantities are computed
-
-Sample.
-- Detections of the abckron run on the LW stack (F277W+F356W+F444W) with S/N >= 5 in the color aperture, the cut the
-  injections use: 4,574 detections in the valid 6.3 arcmin^2.
-- Each detection is matched by position, within 3 px (0.12"), to the DJA PRIMER-UDS v7.2 catalog cut to the section
-  (`catalog/`); 3,940 have a match with a redshift.
-- Each matched detection carries the weight w = P(z_lo <= z < z_hi), from DJA's p(z) = exp(-chi2(z) / 2) of the EAZY
-  fit (`catalog/add_pz_cdf.py`). This p(z) reproduces DJA's z_phot and its percentiles; it has no magnitude prior.
-- Galaxies whose p(z) peak (z_phot) lies below z_lo - 1 get w = 0 (`--low-z-cut 1`). Without this cut, hundreds of
-  low-redshift galaxies with a p(z) tail into the bin each add 1-2%: 62 of the 101 at z ~ 6, 38 of 60 at z ~ 7 and
-  31 of 37 at z ~ 8.
-- The bins are 5.5-6.5, 6.5-7.5 and 7.5-8.5. N is the sum of w over the detections.
-
-UV magnitude of each galaxy. The LW total is ABC-Kron's; the UV color is that of DJA's 0.5" apertures, in F115W at
-z ~ 6 and in F150W at z ~ 7 and 8 (rest 1500-1900 A):
-
-    m_UV = m_LW(ABC-Kron) + (m_band - m_LW)_aperture
-    M_UV = m_UV - DM(z_mid) + 2.5 log10(1 + z_mid)
-
-Here z_mid is the bin center and DM is the distance modulus in flat LCDM with H0 = 70 and Omega_m = 0.3, the cosmology
-of the literature LFs.
-
-Binned points (a 1/V_eff estimate, not a stepwise maximum-likelihood LF):
-
-    phi = N / (V dM C f)
-
-- N: the sum of w in the M_UV bin, with dM = 0.5 mag.
-- V: the comoving volume of the redshift bin over the valid area. It is 15,200, 13,600 and 12,300 Mpc^3 at z ~ 6, 7
-  and 8.
-- C: the completeness of the validation injections (S/N >= 5), weighted to the size prior. The size prior is
-  r_e = 0.5 kpc at M_UV = -20, with r_e proportional to L^0.25, a 0.25 dex scatter and 10% point sources.
-- f: the fraction of S/N >= 5 detections that the DJA catalog has with a redshift. It is 0.90 at 27.6, 0.84 at 28.1,
-  0.67 at 28.6 and 0.44 at 28.9 AB.
-- C and f are evaluated at the apparent LW magnitude of the bin center, m_LW = M_UV + DM(z_mid) - 2.5 log10(1 + z_mid)
-  + color. The color is the sample's weighted median of m_LW - m_UV over galaxies with m_LW < 28: -0.17, -0.10 and
-  +0.16 mag at z ~ 6, 7 and 8.
-- The error bars are the 1-sigma Poisson interval (Gehrels 1986) on N, divided by V dM C f.
-- These points correct for missed galaxies but keep the Eddington bias; only the forward model removes it.
-
-Forward model and fit:
-
-    N_model(j) = sum over i of  V phi(M_i) dm T_ij f_j
-
-- phi: a Schechter function of M_UV with free M*, phi* and alpha.
-- M_i: the M_UV of true LW bin i (0.1 mag bins, dm = 0.1 mag, from 21 to 31.2 AB):
-  M_i = m_i - DM(z_mid) + 2.5 log10(1 + z_mid) - color, with the color of the binned points.
-- T_ij: the probability that a galaxy in true bin i is detected with S/N >= 5 and has its ABC-Kron total in observed
-  bin j (0.25 mag bins from 24 to 30 AB). It is computed from the validation injections under the size prior; its
-  rows sum to C. The lookup was trained on the calibration injections, whose transfer is self-matched.
-- f_j: the catalog fraction of observed bin j.
-- The likelihood is Poisson (Cash) on the summed-P(z) counts per observed bin, plus the anchors. The 68% region is
-  Delta(-2 ln L) <= 3.53 (three parameters).
-
-Anchors.
-- The two brightest Bouwens+21 stepwise bins at each redshift: M_UV = -22.52 and -22.02 at z ~ 6, -22.19 and -21.69 at
-  z ~ 7, -21.85 and -21.35 at z ~ 8.
-- The section holds about one galaxy brighter than M*, so these bins fix the exponential cutoff.
-- A bin with relative error sigma / phi enters as N = (phi / sigma)^2 Poisson counts in the volume N / phi per
-  magnitude, which keeps its constraint in log phi.
-
-Literature (`literature/`, with references and provenance): Bouwens+21 and Bouwens+22 bins and Schechter fits; at
-z ~ 8 also Adams+24 (JWST) bins and its double power law.
-
-### Results
+Each galaxy counts with P(z in bin) from DJA's p(z) (no magnitude prior); galaxies with z_phot < z_lo - 1 are
+excluded. M*, alpha and phi* are free.
 
 | | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
-| N (summed P(z), z_phot >= z_lo - 1) | 67.9 | 43.0 | 18.0 |
-| N predicted by Bouwens+21 through the same transfer | 77.5 | 28.1 | 7.2 |
-| M* | -20.73 [-21.20, -20.33] | -20.69 [-21.37, -20.24] | -20.83 [-21.63, -20.27] |
+| summed P(z) | 67.9 | 43.0 | 18.0 |
+| Bouwens+21 through the same transfer | 77.5 | 28.1 | 7.2 |
 | alpha | -1.62 [-1.95, -1.28] | -1.75 [-2.17, -1.30] | -2.54 [-2.94, -2.05] |
-| log phi* (Mpc^-3) | -3.03 [-3.53, -2.66] | -3.06 [-3.65, -2.60] | -3.84 [-4.72, -3.19] |
-| Bouwens+21: M*, alpha, log phi* | -20.93, -1.93, -3.29 | -21.15, -2.06, -3.72 | -20.93, -2.23, -4.05 |
+| M*, log phi* (Mpc^-3) | -20.73, -3.03 | -20.69, -3.06 | -20.83, -3.84 |
+| Bouwens+21: alpha, M*, log phi* | -1.93, -20.93, -3.29 | -2.06, -21.15, -3.72 | -2.23, -20.93, -4.05 |
 
-68% ranges in brackets.
+Caveats:
 
-- At z ~ 6 the counts are 0.88 times the Bouwens+21 prediction, and the faint end is flatter (alpha -1.62 against
-  -1.93, at the edge of the 68% range). The cut also removes real z ~ 6 galaxies whose double-peaked p(z) peaks at
-  low redshift.
-- At z ~ 7 and z ~ 8 the counts are 1.5 and 2.5 times the prediction. The remaining excess comes from galaxies whose
-  p(z) peak lies within 1 of the bin, mostly the bin below.
+- The photo-z completeness and the contamination are not modeled: the summed P(z) includes the p(z) tails of
+  lower-redshift galaxies and misses the probability of high-z galaxies outside the bin.
+- With SExtractor Kron totals and their own transfer, alpha is flatter by 0.3 (z ~ 6 and 7); with the completeness
+  alone (no magnitude scatter), by 0.3-0.5; with the calibration instead of the validation injections, unchanged
+  (`--diagnostics`).
 
-The low-z cut alone therefore reproduces neither the normalization nor the faint-end slope at every redshift. This
-requires the completeness and the contamination of the redshift selection, which the next section measures. One
-6 arcmin^2 field also has a cosmic variance of tens of percent.
-
-`--diagnostics` refits each redshift with variants of the model (alpha, 68% ranges in brackets):
-
-| fit | z ~ 6 | z ~ 7 | z ~ 8 |
-|---|---|---|---|
-| default | -1.62 [-1.95, -1.28] | -1.75 [-2.17, -1.30] | -2.54 [-2.94, -2.05] |
-| transfer of the calibration injections | -1.63 | -1.75 | -2.53 |
-| SExtractor Kron totals, their own transfer | -1.33 [-1.68, -0.95] | -1.34 [-1.82, -0.73] | -2.33 |
-| completeness only (no magnitude scatter) | -1.29 [-1.63, -0.95] | -1.28 [-1.76, -0.77] | -1.69 |
-| no catalog fraction f | -1.42 | -1.48 | -2.16 |
-| z_phot (p(z) peak) in the bin instead of P(z) | -1.46 (57 galaxies) | -2.05 (80) | -2.90 (20) |
-
-- The transfer of ABC-Kron's own totals steepens alpha (by -0.3 at z ~ 6), so ABC-Kron's correction for magnitude
-  scatter is not applied twice.
-- Selecting on the p(z) peak loses faint z ~ 6 galaxies whose p(z) is broad or has two peaks. At M_UV = -18.75 and
-  -18.25 it keeps 6 and 9 galaxies, where Bouwens+21 predicts 16 and 19 and the summed P(z) with the low-z cut gives 11
-  and 10.
-
-### The photo-z selection function
-
-`uv_lf_selection.py` (module `abckron.selection`) repeats the figure above with the full forward model. It uses the
-same detections, DJA catalog fraction and validation injections, and selects galaxies as a photo-z survey does:
-z_phot in the bin (DJA's z_phot, equal to z_ml, the p(z) peak without prior) and P(z in bin) >= 0.5, each galaxy
-counted once. The injections go through the same selection:
-
-- Set A: true z uniform in 4.5-9.5, with the SED of a DJA galaxy with 4 <= z_ml < 9.5 and LW S/N >= 10 (its eazy-py
-  template combination), scaled to the injected LW total.
-- Set B: the SED and z_ml of a DJA source with LW S/N >= 15 at the injected LW magnitude, or of the faintest such
-  sources dimmed to it; its z < 4.5 sources model the lower-redshift population.
-- Every band gets the catalog error of the nearest DJA source and Gaussian noise of k times that error. One eazy-py
-  run with DJA's templates and zeropoints, without the prior, fits all detected injections (about 22,000 rows in
-  under a minute). The fits are cached (`simulation.npz`), so a new selection needs no new simulation.
+### 2. Full photo-z selection
 
 ```bash
 python ../completeness/uv_lf_selection.py primer-uds --dja-h5 dja/primer-uds-south-grizli-v7.2-fix.eazypy.h5 --out uv_lf_selection
 ```
 
-`--dja-h5` is DJA's PRIMER-UDS v7.2 `eazypy.h5`, unpacked next to its `templates/` folder.
+`--dja-h5`: DJA's PRIMER-UDS v7.2 `eazypy.h5`, unpacked next to its `templates/` folder.
 
-![UV LFs at z ~ 6, 7 and 8 with the full photo-z selection](images/uvlf_z678_selection.png)
+![UV LFs at z ~ 6, 7 and 8, full photo-z selection](images/uvlf_z678_selection.png)
 
-*Same layout as the figure above. Top: UV LFs; filled circles where the completeness of the full selection is
->= 50%, open circles below. Blue: forward-model fit with M* fixed to Bouwens+21 (at z ~ 8 also alpha, fixed to the
-z ~ 7 fit), and its 68% region. Bottom: selected galaxies per 0.5 mag of observed M_UV (black), the contaminants
-among them (dashed), the best fit plus contaminants (blue), and Bouwens+21 through the same selection plus
-contaminants (green).*
+*Same layout. Top: fit with M* fixed to Bouwens+21 (at z ~ 8 also alpha, fixed to the z ~ 7 fit). Bottom: selected
+galaxies per 0.5 mag of observed M_UV (black), the contaminants among them (dashed), the best fit plus contaminants
+(blue) and Bouwens+21 through the same selection plus contaminants (green).*
 
-Definitions:
+How it is computed:
 
-- Sample and contaminants: a galaxy with true z within 0.5 of the bin (5.0-7.0 for the bin 5.5-6.5) belongs to the
-  sample. Contaminants have true z < z_lo - 0.5 or z > z_hi + 0.5.
-- Transfer matrix: T_ij = P(detected, in the DJA catalog, selected, observed in M_UV bin i | true M_UV bin j), from
-  set A over the window z_lo - 0.5 to z_hi + 0.5, weighted to the size prior and to the comoving volume. The model
-  counts are N_i = V sum over j of phi(M_j) dM_j T_ij, with V the comoving volume of the window. M_UV is
-  m_LW - color - DM(z) + 2.5 log10(1 + z), with the sample's median color for data and injections alike.
-- Contaminants: per 0.5 mag of LW magnitude, the migration matrix R_ab gives the fraction of injected galaxies of
-  true redshift class b (z < 4.5, 4.5-5.5, ..., 8.5-9.5) selected into class a. The real counts of all classes, N_obs,
-  give the true class counts by non-negative least squares (N_obs = R N_true); classes that straddle the window edge
-  are split at it with the rates of set A in each half. The rates come from the simulations, the abundance of each
-  population from the data. Classifying the real detections by their own z_phot puts some faint high-z galaxies
-  into the z < 4.5 class (about 4% of that class at z ~ 6).
-- Fit: Poisson (Cash) on the contaminant-corrected counts, plus the two brightest Bouwens+21 bins, with M* fixed to
-  Bouwens+21 (6 arcmin^2 do not constrain M*); at z ~ 8 alpha is fixed to the z ~ 7 fit (8 galaxies).
-- Bouwens+21 expected: the selected galaxies with true z in the window if the Bouwens+21 LF at the bin center holds.
+- Selection, for the data and the injections alike: z_phot in the bin and P(z in bin) >= 0.5, each galaxy counted
+  once (DJA's z_phot is z_ml, the p(z) peak without prior).
+- Injected photometry: set A has true z uniform in 4.5-9.5 and the SED of a DJA galaxy with 4 <= z_ml < 9.5 and
+  LW S/N >= 10; set B has the SED and z_ml of a DJA source with LW S/N >= 15 at the injected magnitude (its z < 4.5
+  sources model the lower-redshift population). Every band gets the catalog error of the nearest DJA source and
+  Gaussian noise of k times that error. One eazy-py run with DJA's templates and zeropoints, without prior, fits all
+  injections; the fits are cached (`simulation.npz`).
+- Sample and contaminants: galaxies with true z within 0.5 of the bin belong to the sample; contaminants have true z
+  below z_lo - 0.5 or above z_hi + 0.5. They are counted per 0.5 mag of LW magnitude with a migration matrix (the
+  fraction of injected galaxies of each true redshift class selected into each class, solved for the true class
+  counts by non-negative least squares on the real class counts).
+- Transfer matrix: from set A over the window z_lo - 0.5 to z_hi + 0.5, weighted to the size prior and the comoving
+  volume; the model counts are V_window x T x phi. Fit as above, with M* fixed to Bouwens+21; at z ~ 8 (8 galaxies)
+  alpha is fixed to the z ~ 7 fit.
 
-Results (log phi* in Mpc^-3; 68% ranges in brackets):
+Results (k = 1.0, and k = 1.25 in brackets):
 
 | | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
 | selected galaxies | 37 | 28 | 8 |
-| contaminants, k = 1.0 | 4.3 | 4.3 | 1.6 |
-| contaminants, k = 1.25 | 13.3 | 7.4 | 3.3 |
-| Bouwens+21 expected (k = 1.0) | 25.6 | 13.1 | 1.8 |
+| contaminants | 4.3 (13.3) | 4.3 (7.4) | 1.6 (3.3) |
 | photo-z completeness at M_UV = -20.25 / -19.25 / -18.25 | 0.84 / 0.56 / 0.19 | 0.88 / 0.62 / 0.15 | 0.67 / 0.23 / 0.00 |
-| alpha, k = 1.0 | -1.84 [-2.03, -1.66] | -2.16 [-2.37, -1.95] | -2.16 (z ~ 7) |
-| alpha, k = 1.25 | -1.69 [-1.90, -1.48] | -2.09 [-2.30, -1.87] | -2.09 (z ~ 7) |
-| log phi*, k = 1.0 | -3.16 | -3.50 | -3.92 [-4.02, -3.82] |
-| log phi*, k = 1.25 | -3.21 | -3.51 | -3.97 [-4.08, -3.86] |
-| alpha, log phi*: short cut of the figure above, same fit | -1.82, -3.18 | -2.09, -3.49 | -2.09 (z ~ 7), -3.80 |
-| alpha, log phi*: Bouwens+21 | -1.93, -3.29 | -2.06, -3.72 | -2.23, -4.05 |
+| alpha | -1.84 [-2.03, -1.66] (-1.69) | -2.16 [-2.37, -1.95] (-2.09) | -2.16, fixed (-2.09) |
+| log phi* (Mpc^-3) | -3.16 (-3.21) | -3.50 (-3.51) | -3.92 [-4.02, -3.82] (-3.97) |
+| selected - contaminants / Bouwens+21 x completeness, M_UV < -19 | 24.3 / 17.2 | 7.3 / 8.2 | 5.9 / 1.8 |
+| Bouwens+21: alpha, log phi* | -1.93, -3.29 | -2.06, -3.72 | -2.23, -4.05 |
 
 The photo-z completeness is the fraction of detected galaxies in the DJA catalog with true z in the bin that the
-selection keeps; the counts in this table are those within the fitted range -22.5 < M_UV < -17.5.
+selection keeps. The last-but-one row counts galaxies brighter than m_LW = 27.5 (z ~ 6 and 7) and 28.5 (z ~ 8).
 
-- z ~ 6: the slope and normalization of Bouwens+21 are reproduced: alpha -1.84 (k = 1.0) and -1.69 (k = 1.25)
-  against -1.93, phi* 0.08-0.13 dex higher.
-- z ~ 7: the slope is reproduced (-2.16 and -2.09 against -2.06); phi* is 0.2 dex higher, and the corrected counts
-  are 1.8 times the Bouwens+21 expectation.
-- z ~ 8: 8 galaxies, 6.4 after removing contaminants, against 1.8 expected from Bouwens+21. With alpha fixed to the
-  z ~ 7 fit, log phi* is -3.92 (Bouwens+21: -4.05): the two anchor bins hold phi* near Bouwens+21, and the fit does
-  not follow the faint excess.
-- The short cut of the figure above gives nearly the same fits at z ~ 6 and 7: its missing photo-z losses and its
-  missing contamination correction offset each other.
+- z ~ 6: slope and normalization agree with Bouwens+21 (alpha -1.84 and -1.69 against -1.93).
+- z ~ 7: the slope agrees (-2.16 and -2.09 against -2.06). Brighter than M_UV ~ -19 the counts agree with
+  Bouwens+21 (7.3 against 8.2); the higher phi* comes from fainter galaxies.
+- z ~ 8: 8 galaxies; the slope is not constrained.
 
-#### Choice of the selection
+Caveats:
 
-`selection_scan.py` applies a grid of quality cuts to the cached simulations of two noise scales (k = 1.0 and 1.25),
-identically to data and injections, and gives per cut and redshift the selected galaxies, the contaminants, the
-Bouwens+21 expectation and the fractional error of the contaminant-corrected count (Poisson, and the change of the
-contaminants between the two noise scales, added in quadrature). Counts here include all magnitudes.
+- Below M_UV ~ -19 the photo-z completeness is under 50%: there the F115W and F150W fluxes have S/N 2-3, the Lyman
+  break is not significant, and a quarter to a third of the z ~ 6 galaxies are fitted at z < 4.5. The faint end rests
+  on large corrections.
+- The injected noise scale k (1.0-1.25, from the p(z) widths of the real sources) sets the low-redshift
+  contaminants (4 against 13 at z ~ 6) and is the largest systematic.
+- Not modeled: brown dwarfs, a Delta chi^2 requirement against the low-redshift solution, non-detection blueward of
+  the break, and cosmic variance (tens of percent in 6 arcmin^2).
+- Fitter check: on the Bouwens+21 bins alone it returns alpha -1.99, -2.04, -2.13 (published -1.93, -2.06, -2.23).
+
+Diagnostics (completeness, contaminants per LW magnitude, all estimators): `images/uvlf_selection.png`.
+
+### 3. Choice of the selection
+
+`selection_scan.py` applies a grid of cuts on P(z < z_lo) and P(z in bin) to the cached simulations of two noise
+scales, identically to data and injections:
 
 ```bash
 python ../completeness/uv_lf_selection.py primer-uds --dja-h5 DJA_H5 --noise-scale 1.0 --out uv_lf_selection_k1.0
@@ -369,42 +280,25 @@ python ../completeness/uv_lf_selection.py primer-uds --dja-h5 DJA_H5 --noise-sca
 python ../completeness/selection_scan.py primer-uds --sims uv_lf_selection_k1.0 uv_lf_selection_k1.25 --out selection_scan
 ```
 
-Cells: selected / contaminants (k = 1.0) / Bouwens+21 expected (k = 1.0) / error.
+Cells: selected galaxies / contaminants (k = 1.0) / (selected - contaminants) / (Bouwens+21 x completeness) at
+M_UV < -19 / fractional error of the contaminant-corrected count (Poisson and the change between k = 1.0 and 1.25).
 
 | cut (all: z_phot in bin) | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
-| z_phot in bin only | 57 / 26 / 36 / 0.32 | 80 / 24 / 27 / 0.31 | 20 / 14 / 4 / 0.96 |
-| P(z in bin) >= 0.5 (adopted) | 39 / 4 / 27 / 0.34 | 28 / 3 / 16 / 0.24 | 8 / 1.3 / 1.8 / 0.47 |
-| P(z < z_lo) < 0.16 | 26 / 1.2 / 22 / 0.27 | 17 / 1.5 / 14 / 0.28 | 4 / 0.4 / 1.5 / 0.85 |
-| P(z < z_lo) < 0.16 and P(z in bin) >= 0.7 | 24 / 1.1 / 18 / 0.23 | 16 / 1.0 / 12 / 0.27 | 2 / 0.0 / 1.1 / 0.82 |
-| P(z < z_lo) < 0.05 | 20 / 0.1 / 17 / 0.23 | 13 / 0.1 / 10 / 0.29 | 2 / 0.0 / 1.1 / 0.78 |
+| z_phot in bin only | 57 / 26.2 / 1.22 / 0.32 | 80 / 24.2 / 1.32 / 0.31 | 20 / 13.8 / 1.59 / 0.96 |
+| P(z in bin) >= 0.5 (adopted) | 39 / 4.0 / 1.41 / 0.34 | 28 / 3.3 / 0.89 / 0.24 | 8 / 1.3 / 3.32 / 0.47 |
+| P(z < z_lo) < 0.16 | 26 / 1.2 / 1.03 / 0.27 | 17 / 1.5 / 0.61 / 0.28 | 4 / 0.4 / 2.02 / 0.85 |
+| P(z < z_lo) < 0.16, P(z in bin) >= 0.7 | 24 / 1.1 / 1.19 / 0.23 | 16 / 1.0 / 0.64 / 0.27 | 2 / 0.0 / 1.87 / 0.82 |
+| P(z < z_lo) < 0.05 | 20 / 0.1 / 1.02 / 0.23 | 13 / 0.1 / 0.59 / 0.29 | 2 / 0.0 / 1.89 / 0.78 |
 
 ![Selection scan](images/selection_scan.png)
 
-*Per redshift bin, against the threshold on P(z < z_lo) (1: no cut), one line per threshold on P(z in bin): the
-contaminant fraction (solid k = 1.0, dashed k = 1.25), the photo-z completeness at true m_LW 27.5-28.5 and the
-fractional error of the corrected count.*
+*Per redshift bin, against the threshold on P(z < z_lo) (1: no cut), one line per threshold on P(z in bin):
+contaminant fraction (solid k = 1.0, dashed k = 1.25), photo-z completeness at true m_LW 27.5-28.5, and fractional
+error of the corrected count.*
 
-- z_phot alone leaves many contaminants, and its corrected counts relative to Bouwens+21 range from 0.85 to 2.1
-  across the bins: its contamination is not modeled well enough.
-- P(z in bin) >= 0.5 removes most contaminants and keeps a z ~ 8 sample. Stricter cuts on the low-z tail reduce the
-  contaminants and their dependence on k further and bring the z ~ 7 counts closer to Bouwens+21 (1.1-1.3 times
-  instead of 1.55), but leave 2-4 galaxies at z ~ 8.
-
-Checks:
-
-- Fitter: on the Bouwens+21 bins alone it returns alpha -1.99, -2.04, -2.13 and M* -21.04, -21.30, -20.74
-  (published -1.93, -2.06, -2.23 and -20.93, -21.15, -20.93).
-- Migration model: with P(z in bin) >= 0.5 it reproduces the observed redshift-class counts to 0-7%.
-- Noise: the catalog errors may underestimate the real noise. The p(z) of set B match those of the real DJA sources
-  in the section at the same LW magnitude for k = 1.0-1.25: rms difference in the median (z84 - z16) / (1 + z50) of
-  0.11 and 0.08, in the fraction with |z_phot - z50| > 0.5 of 0.05 and 0.07 (k = 1.5: 0.07 and 0.10). k sets the
-  low-redshift contaminants (4 against 14 at z ~ 6) and is the largest systematic here.
-- SED library: an S/N >= 30 library changes the photo-z completeness by at most 0.1.
-- Not modeled: brown dwarfs, a Delta chi^2 requirement against the low-z solution and non-detection blueward of the
-  break (common in published samples), and cosmic variance.
-
-The diagnostics (completeness, contaminants per LW magnitude, all estimators) are in `images/uvlf_selection.png`.
+At z ~ 6 the cuts on the low-redshift tail bring the corrected counts to 1.0 times Bouwens+21; P(z in bin) >= 0.5
+leaves 1.4 times. P(z in bin) >= 0.5 is adopted because it keeps a z ~ 8 sample.
 
 ## Coverage
 
