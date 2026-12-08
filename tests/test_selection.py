@@ -54,8 +54,25 @@ def test_pick_by_magnitude_matches_the_target_magnitude():
     rng = np.random.default_rng(1)
     m_src = np.linspace(22.0, 30.0, 400)
     f = 10 ** (-0.4 * (m_src - 23.9))
-    setup = SimpleNamespace(fnu=np.c_[f, f, f, f, f], zp=np.ones(5), coeffs=np.ones((400, 2)),
+    setup = SimpleNamespace(fnu=np.c_[f, f, f, f, f], efnu=np.full((400, 5), 1e-6), zp=np.ones(5), coeffs=np.ones((400, 2)),
                             zml=rng.uniform(0.5, 9.0, 400))
     target = rng.uniform(23.0, 29.0, 500)
     pick = sel.pick_by_magnitude(setup, target, [0, 1, 2], rng, half_width=0.25)
     assert np.all(np.abs(m_src[pick] - target) <= 0.25 + 1e-9)
+
+
+def test_p_quantiles_of_a_gaussian():
+    zgrid = np.arange(0, 12, 0.005)
+    p = np.exp(-0.5 * ((zgrid - 6.0) / 0.5) ** 2)[None, :]
+    p /= np.trapezoid(p, zgrid, axis=1)[:, None]
+    assert sel.p_quantiles(p, zgrid)[0] == pytest.approx([5.5, 6.0, 6.5], abs=0.01)
+
+
+def test_pick_by_magnitude_takes_faintest_donors_beyond_the_range():
+    rng = np.random.default_rng(2)
+    m_src = np.linspace(22.0, 27.0, 400)
+    f = 10 ** (-0.4 * (m_src - 23.9))
+    setup = SimpleNamespace(fnu=np.c_[f, f, f, f, f], efnu=np.full((400, 5), 1e-6), zp=np.ones(5),
+                            coeffs=np.ones((400, 2)), zml=rng.uniform(0.5, 9.0, 400))
+    pick = sel.pick_by_magnitude(setup, np.full(300, 29.0), [0, 1, 2], rng, half_width=0.25)
+    assert m_src[pick].min() >= 26.5 - 1e-9 and len(np.unique(pick)) > 10

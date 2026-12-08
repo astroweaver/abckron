@@ -128,29 +128,31 @@ def sed_library(setup: EazySetup, z_range: tuple[float, float], snr_min: float, 
 
 
 def pick_by_magnitude(setup: EazySetup, m_target: np.ndarray, lw_columns: list[int], rng: np.random.Generator,
-                      half_width: float = 0.25, min_bands: int = 5) -> np.ndarray:
-    """For each target LW magnitude, a random real source of the catalog within +-half_width mag (any redshift).
+                      half_width: float = 0.25, snr_min: float = 0.0, min_bands: int = 5) -> np.ndarray:
+    """For each target LW magnitude, a random real source (any redshift) within +-half_width mag, among the sources
+    with LW S/N >= snr_min. Targets fainter or brighter than the donors take the faintest or brightest donors.
 
-    The picked sources carry the catalog's mix of redshifts at that magnitude: injected with their own SEDs and
-    redshifts (z_ml), they measure how often lower-redshift galaxies enter a high-redshift selection.
+    The picked sources carry the catalog's mix of redshifts near that magnitude: injected with their own SEDs and
+    redshifts (z_ml), dimmed or brightened to the target, they measure how often lower-redshift galaxies enter a
+    high-redshift selection.
     """
     f = np.nanmean(setup.fnu[:, lw_columns] / setup.zp[lw_columns], 1)
+    e = np.sqrt(np.nansum(setup.efnu[:, lw_columns] ** 2, 1)) / len(lw_columns)
     m_src = np.where(f > 0, 23.9 - 2.5 * np.log10(np.where(f > 0, f, 1.0)), np.nan)
-    ok = np.isfinite(m_src) & (np.isfinite(setup.fnu).sum(1) >= min_bands) & (setup.coeffs.sum(1) > 0) \
-        & np.isfinite(setup.zml) & (setup.zml > 0)
+    ok = np.isfinite(m_src) & (f / e >= snr_min) & (np.isfinite(setup.fnu).sum(1) >= min_bands) \
+        & (setup.coeffs.sum(1) > 0) & np.isfinite(setup.zml) & (setup.zml > 0)
     idx = np.flatnonzero(ok)
     order = np.argsort(m_src[idx])
     ms = m_src[idx][order]
-    lo = np.searchsorted(ms, m_target - half_width)
-    hi = np.maximum(np.searchsorted(ms, m_target + half_width), lo + 1)
-    hi = np.minimum(hi, len(ms))
-    lo = np.minimum(lo, hi - 1)
-    return idx[order][lo + (rng.random(len(m_target)) * (hi - lo)).astype(int)]
+    m = np.clip(m_target, ms[0] + half_width, ms[-1] - half_width)
+    lo = np.searchsorted(ms, m - half_width)
+    hi = np.maximum(np.searchsorted(ms, m + half_width), lo + 1)
+    return idx[order][lo + (rng.random(len(m)) * (hi - lo)).astype(int)]
 
 
 def simulate_photometry(pz: object, setup: EazySetup, pick: np.ndarray, z: np.ndarray, total: np.ndarray,
-                        ra: np.ndarray, dec: np.ndarray, lw_columns: list[int], rng: np.random.Generator
-                        ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+                        ra: np.ndarray, dec: np.ndarray, lw_columns: list[int], rng: np.random.Generator,
+                        noise_scale: float = 1.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Per-band catalog fluxes and errors of injected sources.
 
     Args:
@@ -162,6 +164,8 @@ def simulate_photometry(pz: object, setup: EazySetup, pick: np.ndarray, z: np.nd
         ra, dec: their positions (deg), for the local errors.
         lw_columns: filter indices whose mean flux is set to ``total``.
         rng: random generator.
+        noise_scale: the drawn noise is noise_scale x the catalog error (the returned errors, for the fit, stay the
+            catalog errors): catalog errors from weight maps miss the correlated noise of drizzled mosaics.
 
     Returns:
         noisy fluxes, errors (NaN where the nearest real source has no data), noiseless fluxes; catalog units, i.e.
@@ -177,7 +181,7 @@ def simulate_photometry(pz: object, setup: EazySetup, pick: np.ndarray, z: np.nd
     tree = cKDTree(np.c_[setup.ra[has] * cosd, setup.dec[has]])
     _, j = tree.query(np.c_[ra * cosd, dec])
     err = setup.efnu[has][j]
-    noisy = true + rng.standard_normal(true.shape) * np.nan_to_num(err)
+    noisy = true + rng.standard_normal(true.shape) * np.nan_to_num(err) * noise_scale
     noisy[~np.isfinite(err)] = np.nan
     return noisy, err, true
 
@@ -207,6 +211,13 @@ def fit_photoz(setup: EazySetup, catalog_file: str | Path, n_proc: int = 4, eazy
     p = np.exp(pz.lnp - pz.lnp.max(1)[:, None])
     p /= np.trapezoid(p, pz.zgrid, axis=1)[:, None]
     return np.asarray(pz.zml, float), np.asarray(pz.zgrid, float), p
+
+
+def p_quantiles(p: np.ndarray, zgrid: np.ndarray, q: tuple[float, ...] = (0.16, 0.5, 0.84)) -> np.ndarray:
+    """Redshift quantiles (rows: sources, columns: q) of normalized p(z) rows."""
+    cdf = np.concatenate([np.zeros((len(p), 1)), np.cumsum(0.5 * (p[:, 1:] + p[:, :-1]) * np.diff(zgrid), 1)], 1)
+    cdf /= cdf[:, -1:]
+    return np.array([[np.interp(qq, c, zgrid) for qq in q] for c in cdf])
 
 
 def p_in_bin(p: np.ndarray, zgrid: np.ndarray, z_lo: float, z_hi: float) -> np.ndarray:
