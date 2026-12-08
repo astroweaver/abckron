@@ -14,7 +14,7 @@
   `completeness_grid` (completeness per true magnitude and size).
 - `examples/completeness/`: figures of completeness against magnitude and size, the transfer matrix and the forward
   model; a closure test of LF fits in observed magnitude; a z ~ 7 UV LF of the PRIMER-UDS section (DJA catalog cut to
-  the section, literature comparison). `configs/dja_primer_uds_lw.toml`: the configuration of the DJA example.
+  the section, literature comparison; later z ~ 6 with the bright end anchored by Bouwens+21, `uv_lf_photoz.py`). `configs/dja_primer_uds_lw.toml`: the configuration of the DJA example.
 
 ## 0.4.3 (2026-12-08)
 

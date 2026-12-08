@@ -152,40 +152,44 @@ the median r_e at 27 mag is 0.080", m* = 26.52 AB, and the PRIMER-UDS section is
    through the forward model (option 1), which uses the transfer measured for ABC-Kron itself, and apply no further
    Eddington correction to them.
 
-## Example: the z ~ 7 UV luminosity function of the PRIMER-UDS section
+## Example: the z ~ 6 UV luminosity function of the PRIMER-UDS section
 
-`uv_lf_z7.py` derives the z ~ 7 UV LF of the example section and compares it with the literature:
+`uv_lf_photoz.py` derives the z ~ 6 (or z ~ 7, `--z 7`) UV LF of the example section and compares it with the
+literature:
 
 ```bash
-python ../completeness/uv_lf_z7.py primer-uds --out uv_lf_z7
+python ../completeness/uv_lf_photoz.py primer-uds --z 6 --out uv_lf_z6
 ```
 
 - Sample: detections with S/N >= 5, matched to the DJA PRIMER-UDS v7.2 catalog cut to the section
   (`catalog/dja_primer_uds_section_z.fits`: 0.5" aperture fluxes in 22 HST, NIRCam and MIRI bands and EAZY
-  redshifts), with 6.5 <= z_phot < 7.5, z_16 > 6 and z_84 < 8: 28 galaxies in 6.3 arcmin^2.
-- M_UV: ABC-Kron's LW total times the F150W / LW color in the 0.5" apertures (each corrected to total for a point
+  redshifts), with 5.5 <= z_phot < 6.5: 57 galaxies in 6.3 arcmin^2 (15,200 Mpc^3).
+- M_UV: ABC-Kron's LW total times the F115W / LW color in the 0.5" apertures (each corrected to total for a point
   source), in flat LCDM with H0 = 70 (the cosmology of the Bouwens LFs).
-- Binned LF: N / (V C) per 0.5 mag, C from the injections with a z ~ 7 size relation (r_e 0.5 kpc at M_UV = -20,
-  r_e ~ L^0.25).
-- Forward-model fit: Schechter with M* = -21.15 fixed (Bouwens+21), log phi* and alpha fitted in observed LW
-  magnitude with the transfer matrix of ABC-Kron.
-- Literature (`literature/`, with references): Bouwens+21 (z = 6.8) and Bouwens+22 (z = 7) binned LFs and Schechter
-  fits.
+- Binned LF: N / (V C) per 0.5 mag, C from the injections with a size relation r_e = 0.5 kpc at M_UV = -20,
+  r_e ~ L^0.25; open symbols where C < 50%.
+- Forward-model fit: Schechter LF mapped to observed LW magnitude with the transfer matrix of ABC-Kron, Poisson
+  likelihood. The section holds about one galaxy brighter than M*, so the five Bouwens+21 bins brighter than
+  M_UV = -20.5 are added to the likelihood (chi^2) to anchor the bright end; M*, phi* and alpha are free.
+- Literature (`literature/`, with references): Bouwens+21 (z = 5.9) and Bouwens+22 (z = 6) binned LFs and Schechter
+  fits. Spectroscopic LFs are lower (incomplete) and are not shown.
 
-![z ~ 7 UV LF](images/uvlf_z7.png)
+![z ~ 6 UV LF](images/uvlf_z6.png)
 
-*Left: z ~ 7 UV LF of the section (black: N / (V C); blue: forward-model fit and its 68% region) with the literature.
-Right: observed counts against LW magnitude and the forward model of the best fit.*
+*Left: z ~ 6 UV LF of the section (filled circles: N / (V C) with C >= 50%; open: C < 50%; blue: forward-model fit
+and its 68% region; open squares: the Bouwens+21 bins that anchor the bright end) with the literature. Right:
+observed counts against LW magnitude and the forward model of the best fit.*
 
-The binned estimate agrees with Bouwens+21 and +22 within the errors between M_UV = -21 and -18.5. The fit gives log
-phi* = -3.38 (68%: -3.70 to -3.12) and alpha = -1.57 (-1.91 to -1.25), against alpha = -2.06 of Bouwens+21. The
-observed counts fall below the forward model fainter than 28 mag because the photometric-redshift selection is not
-in the model: at 28.0-28.5 mag, 30 detections have 6.5 <= z_phot < 7.5 but only 4 pass the z_16 and z_84 cuts. A
-full analysis multiplies the transfer matrix by the selection function of the redshift cuts (from injections with
-model SEDs in every band) and integrates over redshift within the bin; one 6 arcmin^2 field also has a large cosmic
-variance. The section is too small for the bright end: with the Bouwens+21 LF its 13,600 Mpc^3 hold 0.4 galaxies
-brighter than M* = -21.15 and 3.3 brighter than -20 (the brightest selected galaxy has M_UV ~ -20.7), so M* is fixed in
-the fit; about 170 arcmin^2 (most of PRIMER-UDS, or a MINERVA field) would hold ten galaxies brighter than M*.
+The binned estimate follows Bouwens+21 and +22 down to M_UV = -17.75. The fit gives M* = -20.70 (68%: -21.07 to
+-20.36), log phi* = -3.10 (-3.37 to -2.87) and alpha = -1.53 (-1.77 to -1.25), against M* = -20.93, alpha = -1.93 of
+Bouwens+21.
+
+The faint-end slope depends on the redshift selection, which the injections do not model. Requiring also a
+well-constrained redshift (`--z-quality`: 16th and 84th percentiles within 0.5 of the bin edges) keeps 34 of the 57
+galaxies, mostly the bright ones, and the fit gives alpha = -0.91 (-1.25 to -0.47). A full analysis multiplies the
+transfer matrix by the selection function of the redshift cuts (from injections with model SEDs in every band),
+corrects for contamination by lower-redshift galaxies, and integrates over redshift within the bin; one 6 arcmin^2
+field also has a large cosmic variance.
 
 ## Coverage
 
