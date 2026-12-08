@@ -1,0 +1,21 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: reference, datatype: string}
+# - {name: arxiv, datatype: string}
+# - {name: cosmology, datatype: string}
+# - {name: z, datatype: float64}
+# - {name: form, datatype: string}
+# - {name: log_phi_star, datatype: float64}
+# - {name: M_star, datatype: float64}
+# - {name: alpha, datatype: float64}
+# - {name: beta, datatype: float64}
+# meta: !!omap
+# - {source: 'rows of odyssey data/lf/uvlf_params.ecsv (bouwens21_fits, bouwens22_fits, adams24; verified entries of the odyssey LF registry),
+#     copied 2026-12-08. schechter: phi(M) = 0.4 ln10 phi* x^(alpha+1) exp(-x), x = 10^(-0.4 (M - M*)); dpl: phi(M) = phi* / (10^(0.4
+#     (alpha+1)(M - M*)) + 10^(0.4 (beta+1)(M - M*)))'}
+# schema: astropy-2.0
+reference arxiv cosmology z form log_phi_star M_star alpha beta
+Bouwens+21 arXiv:2102.07775 flat70 7.9 schechter -4.045757 -20.93 -2.23 nan
+Bouwens+22 arXiv:2205.11526 flat70 8.0 schechter -4.017729 -20.9 -2.2 nan
+Adams+24 arXiv:2304.13721 flat70 8.0 dpl -3.76 -20.5 -2.04 -5.05

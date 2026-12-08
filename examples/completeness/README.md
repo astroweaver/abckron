@@ -152,76 +152,135 @@ the median r_e at 27 mag is 0.080", m* = 26.52 AB, and the PRIMER-UDS section is
    through the forward model (option 1), which uses the transfer measured for ABC-Kron itself, and apply no further
    Eddington correction to them.
 
-## Example: the z ~ 6 UV luminosity function of the PRIMER-UDS section
+## Example: UV luminosity functions at z ~ 6, 7 and 8 of the PRIMER-UDS section
 
-`uv_lf_photoz.py` derives the z ~ 6 (or z ~ 7, `--z 7`) UV LF of the example section and compares it with the
-literature:
+`uv_lf_photoz.py` derives the UV LFs of the example section at z ~ 6, 7 and 8 and compares them with the literature.
+The completeness is that of detection and of ABC-Kron's total (the injections). The redshift selection enters only
+as DJA's P(z) weights; its own completeness and contamination are not modeled (see "Next step" below).
 
 ```bash
-python ../completeness/uv_lf_photoz.py primer-uds --z 6 --out uv_lf_z6
+python ../completeness/uv_lf_photoz.py primer-uds --z 6 7 8 --out uv_lf
 ```
 
-- Sample: detections with S/N >= 5, matched to the DJA PRIMER-UDS v7.2 catalog cut to the section
-  (`catalog/dja_primer_uds_section_z.fits`: 0.5" aperture fluxes in 22 HST, NIRCam and MIRI bands and EAZY
-  redshifts), with 5.5 <= z_phot < 6.5: 57 galaxies in 6.3 arcmin^2 (15,200 Mpc^3).
-- M_UV: ABC-Kron's LW total times the F115W / LW color in DJA's 0.5" apertures, in flat LCDM with H0 = 70 (the
-  cosmology of the Bouwens LFs).
-- Binned LF (a 1/V_eff estimate, not a stepwise maximum-likelihood LF): N / (V dM C) per 0.5 mag bin of observed
-  M_UV, with V the comoving volume of 5.5 <= z < 6.5 over the valid 6.3 arcmin^2 and C the completeness of the
-  injections (size relation r_e = 0.5 kpc at M_UV = -20, r_e ~ L^0.25) at the apparent magnitude of the bin center at
-  z = 6. It corrects for missed galaxies but keeps the Eddington bias, which only the forward model removes; open
-  symbols where C < 50%.
-- Forward-model fit: Schechter LF mapped to observed LW magnitude with the transfer matrix of ABC-Kron, Poisson
-  likelihood. The section holds about one galaxy brighter than M*, so the Bouwens+21 stepwise bins brighter than
-  M_UV = -22 (-22.52 and -22.02; `--anchor-brighter`) anchor the bright end. They enter as Poisson counts (a relative
-  error sigma / phi is N = (phi / sigma)^2 galaxies in the volume N / phi), which keeps their constraint in log phi:
-  1.5 dex below phi at M*, with errors of +0.3 and +0.13 dex, they fix the exponential cutoff. M*, phi* and alpha are
-  free.
-- Literature (`literature/`, with references): Bouwens+21 (z = 5.9) and Bouwens+22 (z = 6) binned LFs and Schechter
-  fits. Spectroscopic LFs are lower (incomplete) and are not shown.
+![UV LFs at z ~ 6, 7 and 8](images/uvlf_z678.png)
 
-![z ~ 6 UV LF](images/uvlf_z6.png)
+*Top: UV LFs of the section. Filled circles: N / (V dM C f) per 0.5 mag bin of M_UV, where C f >= 50%; open circles:
+C f < 50%. Blue: forward-model fit and its 68% region. Open squares: the Bouwens+21 bins that anchor the bright end.
+Literature: Bouwens+21, Bouwens+22, and Adams+24 at z ~ 8 (bins and fits). Bottom: summed P(z) per 0.25 mag of
+observed LW magnitude. Solid black: ABC-Kron total. Dashed black: SExtractor Kron total of the same galaxies. Blue:
+best-fit forward model. Green: the Bouwens+21 LF through the same transfer. Dashed gray: best-fit intrinsic LF.*
 
-*Left: z ~ 6 UV LF of the section (filled circles: N / (V dM C) per bin of observed M_UV, with C >= 50%; open:
-C < 50%; blue: forward-model fit and its 68% region; open squares: the Bouwens+21 bins that anchor the bright end)
-with the literature. Right:
-observed counts against LW magnitude for the same galaxies with three totals (solid: ABC-Kron; dashed: SExtractor
-Kron, i.e. Kron flux / EE at the Kron radius, floored at the aperture total; dotted: DJA, 0.5" aperture times DJA's
-aperture correction) and the forward model of the best fit.*
+### How the plotted quantities are computed
 
-The binned estimate follows Bouwens+21 and +22 down to M_UV = -17.75. The fit gives M* = -20.45 (68%: -20.82 to
--20.13), log phi* = -2.78 and alpha = -1.21 (-1.59 to -0.80), against M* = -20.93, alpha = -1.93 of Bouwens+21;
-anchored with all five Bouwens+21 bins brighter than -20.5 (`--anchor-brighter -20.5`), M* = -20.71 and
-alpha = -1.53. The transfer comes from the validation injections: the lookup was trained on the calibration set, where
-each injection finds itself among its neighbors.
+Sample.
+- Detections of the abckron run on the LW stack (F277W+F356W+F444W) with S/N >= 5 in the color aperture, the cut the
+  injections use: 4,574 detections in the valid 6.3 arcmin^2.
+- Each detection is matched by position, within 3 px (0.12"), to the DJA PRIMER-UDS v7.2 catalog cut to the section
+  (`catalog/`); 3,940 have a match with a redshift.
+- Each matched detection carries the weight w = P(z_lo <= z < z_hi), from DJA's p(z) = exp(-chi2(z) / 2) of the EAZY
+  fit (`catalog/add_pz_cdf.py`). This p(z) reproduces DJA's z_phot and its percentiles; it has no magnitude prior.
+- The bins are 5.5-6.5, 6.5-7.5 and 7.5-8.5. N is the sum of w over the detections.
 
-`--diagnostics` refits with variants of the model (M* and alpha; 68% ranges in brackets):
+UV magnitude of each galaxy. The LW total is ABC-Kron's; the UV color is that of DJA's 0.5" apertures, in F115W at
+z ~ 6 and in F150W at z ~ 7 and 8 (rest 1500-1900 A):
 
-| fit | M* | alpha |
-|---|---|---|
-| ABC-Kron totals, transfer of the validation injections (default) | -20.45 | -1.21 [-1.59, -0.80] |
-| ABC-Kron totals, transfer of the calibration injections | -20.47 | -1.22 |
-| SExtractor Kron totals, their own transfer | -20.36 | -1.06 [-1.47, -0.64] |
-| ABC-Kron totals, completeness only (no magnitude scatter) | -20.29 | -0.95 [-1.35, -0.53] |
-| ABC-Kron totals, 5.0 <= z_phot < 7.0 (234 galaxies) | -20.47 | -1.42 [-1.64, -1.20] |
+    m_UV = m_LW(ABC-Kron) + (m_band - m_LW)_aperture
+    M_UV = m_UV - DM(z_mid) + 2.5 log10(1 + z_mid)
 
-The transfer of ABC-Kron's own totals steepens the faint end (alpha -0.95 to -1.21), so its correction for magnitude
-scatter is not applied twice; SExtractor Kron totals with their own transfer agree within the errors. The faint end
-is set by the redshift selection: a wider z_phot window steepens alpha, and also adds far more galaxies than the
-doubled volume, from contamination by lower redshifts.
-Between M_UV = -21.5 and -20.5 the section's few bright galaxies lie above the literature and raise phi there.
+Here z_mid is the bin center and DM is the distance modulus in flat LCDM with H0 = 70 and Omega_m = 0.3, the cosmology
+of the literature LFs.
 
-For the 57 galaxies, the SExtractor Kron total differs from ABC-Kron's by a median of -0.01 mag, with a tail to bright
-values (16-84%: -0.46 to +0.08 mag; 8 galaxies more than 0.5 mag brighter): the boosting by neighbor light and noise
-that the injections measure. DJA's totals are a median 0.22 mag fainter than ABC-Kron's (their aperture correction is
-smaller).
+Binned points (a 1/V_eff estimate, not a stepwise maximum-likelihood LF):
 
-The faint-end slope depends on the redshift selection, which the injections do not model. Requiring also a
-well-constrained redshift (`--z-quality`: 16th and 84th percentiles within 0.5 of the bin edges) keeps 34 of the 57
-galaxies, mostly the bright ones, and the fit (five anchor bins) gives alpha = -0.91 (-1.25 to -0.47). A full analysis multiplies the
-transfer matrix by the selection function of the redshift cuts (from injections with model SEDs in every band),
-corrects for contamination by lower-redshift galaxies, and integrates over redshift within the bin; one 6 arcmin^2
-field also has a large cosmic variance.
+    phi = N / (V dM C f)
+
+- N: the sum of w in the M_UV bin, with dM = 0.5 mag.
+- V: the comoving volume of the redshift bin over the valid area. It is 15,200, 13,600 and 12,300 Mpc^3 at z ~ 6, 7
+  and 8.
+- C: the completeness of the validation injections (S/N >= 5), weighted to the size prior. The size prior is
+  r_e = 0.5 kpc at M_UV = -20, with r_e proportional to L^0.25, a 0.25 dex scatter and 10% point sources.
+- f: the fraction of S/N >= 5 detections that the DJA catalog has with a redshift. It is 0.90 at 27.6, 0.84 at 28.1,
+  0.67 at 28.6 and 0.44 at 28.9 AB.
+- C and f are evaluated at the apparent LW magnitude of the bin center, m_LW = M_UV + DM(z_mid) - 2.5 log10(1 + z_mid)
+  + color. The color is the sample's weighted median of m_LW - m_UV over galaxies with m_LW < 28: -0.17, -0.10 and
+  +0.16 mag at z ~ 6, 7 and 8.
+- The error bars are the 1-sigma Poisson interval (Gehrels 1986) on N, divided by V dM C f.
+- These points correct for missed galaxies but keep the Eddington bias; only the forward model removes it.
+
+Forward model and fit:
+
+    N_model(j) = sum over i of  V phi(M_i) dm T_ij f_j
+
+- phi: a Schechter function of M_UV with free M*, phi* and alpha.
+- M_i: the M_UV of true LW bin i (0.1 mag bins, dm = 0.1 mag, from 21 to 31.2 AB):
+  M_i = m_i - DM(z_mid) + 2.5 log10(1 + z_mid) - color, with the color of the binned points.
+- T_ij: the probability that a galaxy in true bin i is detected with S/N >= 5 and has its ABC-Kron total in observed
+  bin j (0.25 mag bins from 24 to 30 AB). It is computed from the validation injections under the size prior; its
+  rows sum to C. The lookup was trained on the calibration injections, whose transfer is self-matched.
+- f_j: the catalog fraction of observed bin j.
+- The likelihood is Poisson (Cash) on the summed-P(z) counts per observed bin, plus the anchors. The 68% region is
+  Delta(-2 ln L) <= 3.53 (three parameters).
+
+Anchors.
+- The two brightest Bouwens+21 stepwise bins at each redshift: M_UV = -22.52 and -22.02 at z ~ 6, -22.19 and -21.69 at
+  z ~ 7, -21.85 and -21.35 at z ~ 8.
+- The section holds about one galaxy brighter than M*, so these bins fix the exponential cutoff.
+- A bin with relative error sigma / phi enters as N = (phi / sigma)^2 Poisson counts in the volume N / phi per
+  magnitude, which keeps its constraint in log phi.
+
+Literature (`literature/`, with references and provenance): Bouwens+21 and Bouwens+22 bins and Schechter fits; at
+z ~ 8 also Adams+24 (JWST) bins and its double power law.
+
+### Results
+
+| | z ~ 6 | z ~ 7 | z ~ 8 |
+|---|---|---|---|
+| N (summed P(z)) | 101.5 | 60.1 | 36.7 |
+| N predicted by Bouwens+21 through the same transfer | 79.7 | 30.2 | 7.2 |
+| M* | -20.84 [-21.34, -20.48] | -21.03 [-21.71, -20.51] | -20.38 [-20.98, -19.87] |
+| alpha | -1.85 [-2.16, -1.57] | -2.09 [-2.40, -1.72] | -2.49 [-2.94, -1.99] |
+| log phi* (Mpc^-3) | -3.09 [-3.60, -2.72] | -3.38 [-4.03, -2.81] | -3.16 [-3.82, -2.59] |
+| Bouwens+21: M*, alpha, log phi* | -20.93, -1.93, -3.29 | -21.15, -2.06, -3.72 | -20.93, -2.23, -4.05 |
+
+68% ranges in brackets.
+
+- At z ~ 6 the fit agrees with Bouwens+21 within the errors, and the counts are 1.3 times the prediction.
+- At z ~ 7 the slope agrees with Bouwens+21, but the counts are 2 times the prediction.
+- At z ~ 8 the counts are 5 times the prediction. 32 of the 37 lie at m_LW > 27.5, where p(z) is broad.
+
+This pattern is expected from summing a p(z) without a magnitude prior: faint galaxies at lower redshift each add a
+fraction of their probability at z ~ 7-8. With DJA's magnitude prior applied (EAZY rerun with DJA's
+setup), the sums are 90, 46 and 16, still above Bouwens+21. One 6 arcmin^2 field also has a cosmic variance of tens of percent. The z ~ 8 bin has few galaxies and
+should be read as an upper envelope.
+
+`--diagnostics` refits each redshift with variants of the model (alpha, 68% ranges in brackets):
+
+| fit | z ~ 6 | z ~ 7 | z ~ 8 |
+|---|---|---|---|
+| default | -1.85 [-2.16, -1.57] | -2.09 [-2.40, -1.72] | -2.49 [-2.94, -1.99] |
+| transfer of the calibration injections | -1.86 | -2.10 | -2.43 |
+| SExtractor Kron totals, their own transfer | -1.58 [-1.91, -1.25] | -1.75 [-2.17, -1.29] | -2.37 |
+| completeness only (no magnitude scatter) | -1.46 [-1.74, -1.16] | -1.54 [-1.89, -1.15] | -1.35 |
+| no catalog fraction f | -1.62 | -1.80 | -2.01 |
+| z_phot (p(z) peak) in the bin instead of P(z) | -1.47 (57 galaxies) | -2.08 (80) | -2.90 (20) |
+
+- The transfer of ABC-Kron's own totals steepens alpha (by -0.4 at z ~ 6), so ABC-Kron's correction for magnitude
+  scatter is not applied twice.
+- Selecting on the p(z) peak loses faint z ~ 6 galaxies whose p(z) is broad or has two peaks. At M_UV = -18.75 and
+  -18.25 it keeps 6 and 9 galaxies, where Bouwens+21 predicts 16 and 20 and the summed P(z) gives 19 and 17.
+
+### Next step: the photo-z selection function
+
+ABC-Kron supplies one total, from the LW detection image, applied to all bands; the colors come from the
+color-aperture fluxes. A full selection function therefore keeps the existing single-image injections for detection
+and the total, and adds only the color part:
+1. Model SEDs (UV slope, Lyman break, emission lines) on a grid of z and M_UV.
+2. Their fluxes in each band's color aperture, with that band's noise.
+3. One EAZY run on the whole injection catalog, with DJA's templates and settings (minutes on a laptop).
+4. The same z_phot or P(z) cut as the data.
+
+This gives the selection S(M_UV, z) and V_eff(M_UV) = integral of S(M_UV, z) dV/dz dz, which replace the P(z)
+weights and the catalog fraction used here. The same run on lower-redshift SEDs measures the contamination.
 
 ## Coverage
 

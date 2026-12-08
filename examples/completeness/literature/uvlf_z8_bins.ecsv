@@ -1,0 +1,43 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: reference, datatype: string}
+# - {name: arxiv, datatype: string}
+# - {name: cosmology, datatype: string}
+# - {name: z, datatype: float64}
+# - {name: M_UV, datatype: float64}
+# - {name: dM, datatype: float64}
+# - {name: phi, unit: 1 / (mag Mpc3), datatype: float64}
+# - {name: phi_err_lo, unit: 1 / (mag Mpc3), datatype: float64}
+# - {name: phi_err_hi, unit: 1 / (mag Mpc3), datatype: float64}
+# - {name: upper_limit, datatype: bool}
+# - {name: lower_limit, datatype: bool}
+# meta: !!omap
+# - {source: 'odyssey.lf.bins(key, z=8.0) for bouwens21, bouwens22, adams24 (odyssey LF registry (verified entries), copied 2026-12-08)'}
+# schema: astropy-2.0
+reference arxiv cosmology z M_UV dM phi phi_err_lo phi_err_hi upper_limit lower_limit
+Bouwens+21 arXiv:2102.07775 flat70 7.9 -21.85 0.5 3e-06 2e-06 2e-06 False False
+Bouwens+21 arXiv:2102.07775 flat70 7.9 -21.35 0.5 1.2e-05 4e-06 4e-06 False False
+Bouwens+21 arXiv:2102.07775 flat70 7.9 -20.85 0.5 4.1e-05 1.1e-05 1.1e-05 False False
+Bouwens+21 arXiv:2102.07775 flat70 7.9 -20.1 0.5 0.00012 4e-05 4e-05 False False
+Bouwens+21 arXiv:2102.07775 flat70 7.9 -19.35 0.5 0.000657 0.000233 0.000233 False False
+Bouwens+21 arXiv:2102.07775 flat70 7.9 -18.6 0.5 0.0011 0.00034 0.00034 False False
+Bouwens+21 arXiv:2102.07775 flat70 7.9 -17.6 0.5 0.00302 0.00114 0.00114 False False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -18.75 0.5 0.0018 0.0006 0.0006 False False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -18.25 0.5 0.0016 0.0007 0.0007 False False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -17.75 0.5 0.0037 0.0012 0.0012 False False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -17.25 0.5 0.0058 0.002 0.0023 False False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -16.75 0.5 0.0063 0.003 0.004 False False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -16.25 0.5 0.019 0.008 0.013 False False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -15.75 0.5 0.016 0.011 0.018 False False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -15.25 0.5 0.014 0.011 0.026 False False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -14.75 0.5 0.068 nan nan True False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -14.25 0.5 0.11 0.09 0.23 False False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -13.75 0.5 0.53 0.39 1.03 False False
+Bouwens+22 arXiv:2205.11526 flat70 8.0 -13.25 0.5 0.2 0.16 0.99 False False
+Adams+24 arXiv:2304.13721 flat70 8.0 -21.35 0.5 2.2770000000000004e-05 1.2260000000000001e-05 1.2260000000000001e-05 False False
+Adams+24 arXiv:2304.13721 flat70 8.0 -20.85 0.5 9.974e-05 3.137e-05 3.137e-05 False False
+Adams+24 arXiv:2304.13721 flat70 8.0 -20.35 0.5 0.0001312 3.8400000000000005e-05 3.8400000000000005e-05 False False
+Adams+24 arXiv:2304.13721 flat70 8.0 -19.85 0.5 0.0002864 7.247e-05 7.247e-05 False False
+Adams+24 arXiv:2304.13721 flat70 8.0 -19.35 0.5 0.0005404 0.00022190000000000003 0.00022190000000000003 False False
+Adams+24 arXiv:2304.13721 flat70 8.0 -18.6 0.5 0.0006935 0.0002841 0.0002841 False False

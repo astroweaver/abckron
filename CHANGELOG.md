@@ -13,8 +13,10 @@
 - `InjectionSample.transfer_matrix` (T[i, j] = completeness x P(m_obs | m_true) on a fine true grid, for LF fits) and
   `completeness_grid` (completeness per true magnitude and size).
 - `examples/completeness/`: figures of completeness against magnitude and size, the transfer matrix and the forward
-  model; a closure test of LF fits in observed magnitude; a z ~ 7 UV LF of the PRIMER-UDS section (DJA catalog cut to
-  the section, literature comparison; later z ~ 6 with the bright end anchored by Bouwens+21, `uv_lf_photoz.py`). `configs/dja_primer_uds_lw.toml`: the configuration of the DJA example.
+  model; a closure test of LF fits in observed magnitude; UV LFs of the PRIMER-UDS section at z ~ 6, 7 and 8
+  (`uv_lf_photoz.py`: detection completeness and ABC-Kron's transfer, DJA's P(z) weights and catalog fraction, the
+  bright end anchored by Bouwens+21, literature comparison). `configs/dja_primer_uds_lw.toml`: the configuration of
+  the DJA example.
 
 ## 0.4.3 (2026-12-08)
 

@@ -31,4 +31,4 @@ examples/*/data/
 examples/*/*.log
 
 examples/primer_uds/primer-uds/
-examples/primer_uds/uv_lf_*/
+examples/primer_uds/uv_lf*/
