@@ -6,19 +6,21 @@ For each selection and redshift bin the scan gives:
 
   N            real galaxies selected;
   contaminants from the migration solution: true z below z_lo - 0.5 or above z_hi + 0.5 (galaxies within 0.5 of
-               the bin belong to the sample), for two injected noise scales k;
+               the bin belong to the sample), for each simulation given (e.g. the injected noise matched to the
+               real S/N tails, and the catalog errors);
   model/real   the migration model's class counts over the observed ones (1 when the simulation can reproduce the
                data);
   C            photo-z completeness of set A at true LW magnitude 26-27 and 27.5-28.5 AB: the fraction of the
                detected injections in the DJA catalog with true z in the bin that the selection keeps;
   error        fractional error of the contaminant-corrected count, sqrt(N) / (N - N_cont) (Poisson) and
-               |N_cont(k2) - N_cont(k1)| / (N - N_cont) (noise model), added in quadrature;
+               |N_cont(2) - N_cont(1)| / (N - N_cont) (noise model), added in quadrature;
   Bouwens+21   the number of selected galaxies with true z in the window z_lo - 0.5 to z_hi + 0.5 if the Bouwens+21
-               LF (at the bin center) is true: V_window sum over true M_UV of phi(M_UV) dM x the volume-weighted
-               completeness of set A (size prior, DJA catalog fraction, selection), to compare with N - N_cont.
+               LF is true (its parameters interpolated to each injection's z): V_window sum over true M_UV of
+               phi(M_UV, z) dM x the volume-weighted completeness of set A (size prior, DJA catalog fraction,
+               selection), to compare with N - N_cont. True M_UV: the rest-UV magnitude of the injected SED.
 
-Run after two runs of uv_lf_selection.py with different --noise-scale (each writes simulation.npz):
-    python selection_scan.py ../primer_uds/primer-uds --sims RUN_K1 RUN_K2 --out selection_scan
+Run after uv_lf_selection.py (each run writes simulation.npz; the first is the reference):
+    python selection_scan.py ../primer_uds/primer-uds --sims RUN_TAILS RUN_CATALOG --out selection_scan
 """
 from __future__ import annotations
 
@@ -47,6 +49,7 @@ from uv_lf_photoz import (
     literature_phi,
     match_fraction,
     sample_weights,
+    schechter_mag,
 )
 from uv_lf_selection import (
     CATALOG_EDGES,
@@ -54,6 +57,7 @@ from uv_lf_selection import (
     M_LW_EDGES,
     M_TRUE_EDGES,
     WINDOW_MARGIN,
+    bouwens21_at,
     half_class_rates,
     size_prior,
     solve_migration,
@@ -83,7 +87,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run_dir", type=Path)
     ap.add_argument("--sims", type=Path, nargs="+", required=True,
-                    help="uv_lf_selection.py outputs; with two (noise scales k1, k2) the error includes their difference")
+                    help="uv_lf_selection.py outputs; with two (noise models) the error includes their difference")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--n-max", type=int, default=60000)
     ap.add_argument("--seed", type=int, default=6)
@@ -168,22 +172,25 @@ def main() -> None:
             sel_a[d] = w_inj[:d.size, jb]
             in_z = (z_a >= zc["z_lo"] - WINDOW_MARGIN) & (z_a < zc["z_hi"] + WINDOW_MARGIN)
             dvdz = COSMO.differential_comoving_volume(z_a).value
-            M_true = m_inj - color[zbin] - dm_k(z_a)
-            num, _ = np.histogram(M_true[in_z], bins=M_TRUE_EDGES, weights=(prior_w[zbin] * dvdz * f_inj * sel_a)[in_z])
+            M_true = s["M_a"]                     # the rest-UV magnitude of the injected SED
+            phi_b = np.nan_to_num(schechter_mag(M_true, *bouwens21_at(z_a).T))   # Bouwens+21 at each injection's z
+            num, _ = np.histogram(M_true[in_z], bins=M_TRUE_EDGES,
+                                  weights=(prior_w[zbin] * dvdz * f_inj * sel_a * phi_b)[in_z])
             den, _ = np.histogram(M_true[in_z], bins=M_TRUE_EDGES, weights=(prior_w[zbin] * dvdz)[in_z])
-            expected.append(float(v_bin[zbin] * np.sum(phi_ref[zbin] * np.where(den > 0, num / np.maximum(den, 1e-300), 0))))
+            expected.append(float(v_bin[zbin] * np.sum(np.diff(M_TRUE_EDGES)
+                                                       * np.where(den > 0, num / np.maximum(den, 1e-300), 0))))
             # true number in the bin brighter than the LW limit: Bouwens+21 through the same selection into observed LW
             # magnitude gives the Bouwens+21-weighted completeness C_eff; then N_true = (selected - contaminants) / C_eff
             m_obs = np.nan_to_num(m_inj + s["dm_obs"], nan=99.0)
             num2, _, _ = np.histogram2d(m_obs[in_z], M_true[in_z], bins=(M_LW_EDGES, M_TRUE_EDGES),
-                                        weights=(prior_w[zbin] * dvdz * f_inj * sel_a)[in_z])
+                                        weights=(prior_w[zbin] * dvdz * f_inj * sel_a * phi_b)[in_z])
             T_m = num2 / np.where(den > 0, den, np.inf)[None, :]
             use = M_LW_EDGES[1:] <= m_lim[zbin] + 1e-9
-            b21_sel = float(v_bin[zbin] * np.sum((T_m @ phi_ref[zbin])[use]))
+            b21_sel = float(v_bin[zbin] * np.sum((T_m @ np.diff(M_TRUE_EDGES))[use]))
             clean_m = mig["n_obs"][:, jb] - split["below"] - split["above"]
             c_eff = b21_sel / true_b21[zbin]
             true_ours.append([float(np.sum(clean_m[use])), b21_sel, float(np.sum(clean_m[use]) / c_eff)])
-        # completeness of set A (reference noise scale): true z in the bin, per true LW magnitude
+        # completeness of set A (first simulation): true z in the bin, per true LW magnitude
         s = sims[0]
         w_a = np.zeros(len(inj))
         w_a[d] = weights(s["pc"][:d.size], s["zml"][:d.size], t_low, t_bin)[:, jb]
@@ -217,8 +224,8 @@ def main() -> None:
 
 
 def plot(rows: list[dict], path: Path) -> None:
-    """Per redshift bin: contaminant fraction (k1 solid, k2 dashed), faint completeness and total error against the
-    P(z < z_lo) threshold, one line per P(z in bin) threshold."""
+    """Per redshift bin: contaminant fraction (first simulation solid, second dashed), faint completeness and total
+    error against the P(z < z_lo) threshold, one line per P(z in bin) threshold."""
     zs = sorted({r["z"] for r in rows})
     fig, axes = plt.subplots(3, len(zs), figsize=(4.6 * len(zs), 9.5), squeeze=False)
     colors = dict(zip(T_BIN, ("k", "#1d2bd8", "#2a9d8f", "#d1495b"), strict=True))
@@ -237,7 +244,7 @@ def plot(rows: list[dict], path: Path) -> None:
         for a in axes[:, c]:
             a.set_xscale("log")
             a.set_xlabel("P(z < z_lo) threshold (1: no cut)")
-        axes[0, c].set_title(f"z ~ {z}: contaminant fraction", fontsize=9)
+        axes[0, c].set_title(f"z ~ {z}: contaminant fraction (solid: first, dashed: second simulation)", fontsize=8)
         axes[0, c].set_ylim(0, 1.2)
         axes[1, c].set_ylim(0, 1)
         axes[2, c].set_ylim(0, 1.0)

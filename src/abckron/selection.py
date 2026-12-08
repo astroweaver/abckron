@@ -186,6 +186,43 @@ def simulate_photometry(pz: object, setup: EazySetup, pick: np.ndarray, z: np.nd
     return noisy, err, true
 
 
+def noise_scale_from_tails(snr_real: np.ndarray, snr_sim: np.ndarray, rng: np.random.Generator,
+                           threshold: float = 2.0, grid: np.ndarray | None = None) -> np.ndarray:
+    """Per-band factor by which the noise of simulated fluxes must grow to match the real catalog's negative S/N tail.
+
+    The negative side of the S/N distribution is noise: true fluxes are not negative. For each band (column), the
+    factor s is the one at which the simulated sources, with noise added to s times their catalog error, have the same
+    fraction below -threshold as the real sources. Both sets should have the same magnitude range and population
+    (e.g. the real detections and injections with SEDs of real sources, at the same observed magnitude); the result
+    is at least 1 and at most the end of ``grid``.
+
+    Args:
+        snr_real, snr_sim: (n, bands) S/N with the catalog errors; NaN where not observed.
+        rng: random generator for the extra noise.
+        threshold: the tail is S/N < -threshold.
+        grid: candidate factors (default 1.0 to 2.5 in steps of 0.05).
+    """
+    grid = np.arange(1.0, 2.501, 0.05) if grid is None else grid
+    out = np.ones(snr_real.shape[1])
+    for k in range(snr_real.shape[1]):
+        xr, xs = snr_real[:, k], snr_sim[:, k]
+        xr, xs = xr[np.isfinite(xr)], xs[np.isfinite(xs)]
+        if xr.size < 100 or xs.size < 100:
+            continue
+        target = np.mean(xr < -threshold)
+        z = rng.standard_normal(xs.size)
+        frac = np.array([np.mean(xs + z * np.sqrt(s ** 2 - 1.0) < -threshold) for s in grid])
+        out[k] = float(grid[np.argmin(np.abs(frac - target))])
+    return out
+
+
+def add_noise(fnu: np.ndarray, efnu: np.ndarray, scale: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Fluxes with Gaussian noise added so that the total noise is scale x efnu per band (scale >= 1), for fluxes
+    that already carry noise of efnu."""
+    extra = np.sqrt(np.clip(np.asarray(scale, float) ** 2 - 1.0, 0.0, None))
+    return fnu + rng.standard_normal(fnu.shape) * np.nan_to_num(efnu) * extra[None, :]
+
+
 def write_catalog(path: str | Path, setup: EazySetup, fnu: np.ndarray, efnu: np.ndarray) -> Path:
     """A FITS catalog with the survey's flux and error columns (-99 where not observed) for eazy-py."""
     from astropy.table import Table
@@ -224,6 +261,28 @@ def p_in_bin(p: np.ndarray, zgrid: np.ndarray, z_lo: float, z_hi: float) -> np.n
     """P(z_lo <= z < z_hi) of normalized p(z) rows."""
     m = (zgrid >= z_lo) & (zgrid <= z_hi)
     return np.trapezoid(p[:, m], zgrid[m], axis=1)
+
+
+def color(f1: np.ndarray, f2: np.ndarray) -> np.ndarray:
+    """AB color m1 - m2 of two fluxes; NaN where either flux is not positive or not observed, so that any cut on it
+    fails."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where((f1 > 0) & (f2 > 0), -2.5 * np.log10(f1 / f2), np.nan)
+
+
+def break_color(f_blue: np.ndarray, e_blue: np.ndarray, f_red: np.ndarray, limit_snr: float = 1.0) -> np.ndarray:
+    """Lyman-break color m_blue - m_red, with a blue flux below limit_snr x its error replaced by that limit (the
+    1-sigma upper limit for limit_snr = 1, as in Bouwens et al. 2015 and Endsley et al. 2023). NaN where the blue band
+    was not observed or the red flux is not positive."""
+    fb = np.where(f_blue / e_blue < limit_snr, limit_snr * e_blue, f_blue)
+    return color(fb, f_red)
+
+
+def chi2_opt(fluxes: np.ndarray, errors: np.ndarray) -> np.ndarray:
+    """chi^2_opt = sum over bands of sign(f) (f / e)^2 (Bouwens et al. 2015), per row of (n, bands) arrays; bands not
+    observed (NaN) contribute 0. Negative fluxes lower it, so noise does not mimic a detection."""
+    s = fluxes / errors
+    return np.nansum(np.sign(s) * s ** 2, axis=1)
 
 
 def selection_function(m_uv: np.ndarray, z: np.ndarray, weight: np.ndarray, m_edges: np.ndarray,

@@ -61,16 +61,19 @@ def fig_grid(s: InjectionSample, cfg, path: Path) -> None:
     fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.2), gridspec_kw={"width_ratios": [4, 1.3]})
     im = a.pcolormesh(m_edges, re_edges, c.T, cmap="viridis", vmin=0, vmax=1, shading="flat")
     mid_m, mid_r = 0.5 * (m_edges[:-1] + m_edges[1:]), np.sqrt(re_edges[:-1] * re_edges[1:])
-    cs = a.contour(mid_m, mid_r, np.nan_to_num(c.T), levels=[0.5, 0.9], colors="w", linewidths=1.2)
-    a.clabel(cs, fmt={0.5: "50%", 0.9: "90%"}, fontsize=8)
+    a.contour(mid_m, mid_r, np.ma.masked_invalid(c.T), levels=[0.5, 0.9], colors="w", linewidths=1.2,
+              linestyles=["-", ":"])                                    # masked: no contour along the empty cells
+    a.plot([], [], color="w", lw=1.2, ls="-", label="50% completeness")
+    a.plot([], [], color="w", lw=1.2, ls=":", label="90% completeness")
     mm = np.linspace(24, 31, 50)
     for prior, label, ls in ((SizePrior.field(cfg), "field sizes", "--"), (Z10, "z = 10 relation", "-")):
         slope = cfg.inject.R.re_mag_slope if prior.l_power is None else -0.4 * prior.l_power
-        a.plot(mm, prior.re27_arcsec * 10 ** (slope * (mm - 27)), color="w", ls=ls, lw=1.6, label=label)
+        a.plot(mm, prior.re27_arcsec * 10 ** (slope * (mm - 27)), color="#ff9f1c", ls=ls, lw=1.6, label=label)
     a.set_yscale("log")
     a.set_xlabel("true total magnitude (AB)")
     a.set_ylabel("true half-light radius r_e (arcsec)")
-    a.legend(fontsize=8, frameon=False, labelcolor="w", loc="upper left")
+    a.legend(fontsize=8, labelcolor="w", loc="upper right", frameon=True, facecolor="0.15", edgecolor="none",
+             framealpha=0.85)
     fig.colorbar(im, ax=a, label=f"completeness (S/N >= {SNR_CUT:g})")
     b.plot(0.5 * (m_edges[:-1] + m_edges[1:]), c_pt, color="k")
     b.set_ylim(0, 1.05)
@@ -89,7 +92,8 @@ def fig_transfer(s: InjectionSample, path: Path) -> dict:
     for a, est in zip(axes, ("sextractor_kron", "abc_kron"), strict=True):
         T, _ = s.transfer_matrix(Z10, t_edges, o_edges, est, SNR_CUT)
         P = T / np.clip(T.sum(1, keepdims=True), 1e-12, None)          # P(m_obs | m_true, detected)
-        im = a.pcolormesh(t_edges, o_edges, np.log10(np.clip(P.T, 1e-4, None)), cmap="magma", vmin=-3.5, vmax=-0.3)
+        im = a.pcolormesh(t_edges, o_edges, np.log10(np.clip(np.nan_to_num(T).T, 1e-4, None)), cmap="magma",
+                          vmin=-3.5, vmax=-0.3)                         # P(m_obs, detected | m_true): columns sum to C
         a.plot([24, 30.5], [24, 30.5], color="w", lw=0.8, ls=":", label="m_obs = m_true")
         a.legend(fontsize=8, frameon=False, labelcolor="w", loc="lower left")
         a.set_title(NAME[est], fontsize=10)
@@ -97,7 +101,7 @@ def fig_transfer(s: InjectionSample, path: Path) -> dict:
         out[est] = float(np.nansum(P[(t_edges[:-1] > 27.9) & (t_edges[:-1] < 28.1)][:, o_edges[:-1] < 27.25]))
     axes[0].set_ylabel("observed total magnitude (AB)")
     axes[0].invert_yaxis()
-    fig.colorbar(im, ax=axes, label="log10 P(m_obs | m_true), per 0.1 mag")
+    fig.colorbar(im, ax=axes, label="log10 P(m_obs, detected | m_true), per 0.1 mag")
     fig.savefig(path, dpi=130, bbox_inches="tight")
     plt.close(fig)
     return out          # probability that a 28.0 mag source is measured brighter than 27.25 (0.75 mag boost)
@@ -147,11 +151,14 @@ def fig_forward(s: InjectionSample, path: Path) -> None:
     true_counts = n_total * p / p.sum() / 0.1 * 0.25                        # per 0.25 mag
     fig, a = plt.subplots(figsize=(6.0, 4.2))
     a.plot(mid_t, true_counts, color="0.3", lw=1.5, label="intrinsic LF")
-    T, _ = s.transfer_matrix(Z10, TRUE_EDGES, TRUE_EDGES, "abc_kron", SNR_CUT)
-    a.plot(mid_t, true_counts * T.sum(1), color="0.3", lw=1.2, ls="--", label="x completeness (no scatter)")
+    c_edges = np.round(np.arange(21.0, 31.21, 0.25), 2)                  # completeness on 0.25 mag bins (less noise)
+    Tc, _ = s.transfer_matrix(Z10, c_edges, c_edges, "abc_kron", SNR_CUT)
+    c25 = np.nan_to_num(Tc.sum(1))
+    a.plot(mid_t, true_counts * np.interp(mid_t, 0.5 * (c_edges[:-1] + c_edges[1:]), c25), color="0.3", lw=1.2,
+           ls="--", label="x completeness (no scatter)")
     for est in ("sextractor_kron", "abc_kron"):
         T, _ = s.transfer_matrix(Z10, TRUE_EDGES, OBS_EDGES, est, SNR_CUT)
-        a.step(mid_o, model_counts(T, LF, n_total), where="mid", color=COL[est], lw=1.6,
+        a.step(mid_o, model_counts(np.nan_to_num(T), LF, n_total), where="mid", color=COL[est], lw=1.6,
                label=f"observed, {NAME[est]} (C and P)")
     a.set_yscale("log")
     a.set_xlim(24, 30)

@@ -167,7 +167,7 @@ def detections(st: dict, cfg, model) -> Table:
     t_lw = np.asarray(totals["total"], float)[i]
     out = Table({"det_id": np.asarray(totals["det_id"])[i], "snr": snr[i], "matched": matched,
                  "z_phot": np.where(matched, np.asarray(dja["z_phot"], float)[j], np.nan), "pz_cdf": cdf,
-                 "m_lw": ab(t_lw), "m_lw_sextractor_kron": ab(sk)})
+                 "m_lw": ab(t_lw), "m_lw_sextractor_kron": ab(sk), "dja_row": np.where(matched, j, -1)})
     out.meta["z_cdf"] = dja.meta["CDF_Z0"] + dja.meta["CDF_DZ"] * np.arange(dja.meta["CDF_NZ"])
     color_aper = lw_stack("flux_aper_1", "fluxerr_aper_1")
     for b in sorted({c["uv_band"] for c in REDSHIFT.values()}):

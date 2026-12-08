@@ -76,3 +76,28 @@ def test_pick_by_magnitude_takes_faintest_donors_beyond_the_range():
                             coeffs=np.ones((400, 2)), zml=rng.uniform(0.5, 9.0, 400))
     pick = sel.pick_by_magnitude(setup, np.full(300, 29.0), [0, 1, 2], rng, half_width=0.25)
     assert m_src[pick].min() >= 26.5 - 1e-9 and len(np.unique(pick)) > 10
+
+
+def test_break_color_uses_the_1sigma_limit_for_faint_blue_fluxes():
+    f_blue, e_blue, f_red = np.array([-0.5, 0.05, 1.0, np.nan]), np.array([0.1, 0.1, 0.1, np.nan]), np.ones(4)
+    c = sel.break_color(f_blue, e_blue, f_red)
+    assert c[0] == pytest.approx(2.5) and c[1] == pytest.approx(2.5)     # S/N < 1: replaced by 1 sigma = 0.1
+    assert c[2] == pytest.approx(0.0) and np.isnan(c[3])                  # detected: own flux; not observed: NaN
+    assert np.isnan(sel.color(np.array([1.0]), np.array([-1.0])))[0]     # a cut on a NaN color fails
+
+
+def test_chi2_opt_signs_and_missing_bands():
+    f = np.array([[0.3, -0.2, np.nan], [0.0, 0.0, 0.0]])
+    e = np.array([[0.1, 0.1, np.nan], [0.1, 0.1, 0.1]])
+    assert sel.chi2_opt(f, e).tolist() == pytest.approx([9.0 - 4.0, 0.0])
+
+
+def test_noise_scale_from_tails_recovers_the_injected_factor():
+    rng = np.random.default_rng(4)
+    true = rng.exponential(2.0, (20000, 2))                       # non-negative true S/N
+    real = true + rng.standard_normal(true.shape) * np.array([1.5, 1.0])
+    sim = true + rng.standard_normal(true.shape)
+    s = sel.noise_scale_from_tails(real, sim, rng)
+    assert s[0] == pytest.approx(1.5, abs=0.1) and s[1] == pytest.approx(1.0, abs=0.1)
+    noisier = sel.add_noise(sim, np.ones_like(sim), s, rng)
+    assert np.std(noisier[:, 0] - true[:, 0]) == pytest.approx(1.5, abs=0.05)

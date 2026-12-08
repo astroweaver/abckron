@@ -8,7 +8,9 @@ DJA's z_phot), fits every detected injection:
   Set A: true z uniform in 4.5-9.5 and the SED of a DJA galaxy with 4 <= z_ml < 9.5 and LW S/N >= 10.
   Set B: the SED and z_ml of a DJA source with LW S/N >= 15 (3 x the detection cut) at the injected LW magnitude, or
          the faintest such sources dimmed to it; only its z < 4.5 sources are used.
-  Noise: noise_scale x the catalog error of the nearest DJA source in every band (the fit gets the catalog error).
+  Noise: the catalog error of the nearest DJA source in every band, times a factor per band (--noise tails, the
+         default) at which the injections of set B have the real catalog's fraction of S/N < -2 at observed LW
+         magnitudes 27.5-29.5; the negative S/N tail is noise only. The fit gets the catalog error, as the data.
 
 Selection: z_phot in the bin (DJA's z_phot = z_ml, the p(z) peak without prior), for the data and the injections
 alike; each galaxy counts once. The short cut of uv_lf_photoz.py (summed P(z), z_phot >= z_lo - 1, detection
@@ -17,9 +19,9 @@ completeness only) is fitted the same way for comparison.
   Migration matrix   per 0.5 mag of LW magnitude, T[j, i] = mean weight in redshift class j of the injections of true
                      class i (z < 4.5, 4.5-5.5, ..., 8.5-9.5); the real class counts give the true class counts by
                      non-negative least squares, and from them the interlopers of each bin.
-  Transfer matrix    probability that a galaxy at true M_UV in the bin is detected, in the DJA catalog, selected and
-                     observed at M_UV (ABC-Kron LW total; M_UV = m_LW - color - DM + 2.5 log(1 + z), with the sample's
-                     median color, for data and injections alike).
+  Transfer matrix    probability that a galaxy at true M_UV (the rest-UV magnitude of its injected SED) is detected, in
+                     the DJA catalog, selected and observed at M_UV (ABC-Kron LW total; M_UV = m_LW - color - DM +
+                     2.5 log(1 + z), with the sample's median color, for data and injections alike).
   Fit                Schechter, Poisson likelihood of the interloper-corrected counts through the transfer matrix,
                      plus the two brightest Bouwens+21 bins; M* fixed to Bouwens+21 (6 arcmin^2 do not constrain it).
 
@@ -85,6 +87,7 @@ WINDOW_MARGIN = 0.5             # galaxies within this of the bin edges belong t
 M_LW_EDGES = np.arange(24.0, 30.01, 0.5)
 CATALOG_EDGES = np.round(np.arange(24.0, 30.01, 0.25), 2)
 DONOR_SNR = 15.0                # set B: donor SEDs from sources with LW S/N >= 3 x the detection cut
+TAIL_MAG = (27.5, 29.5)         # observed LW magnitudes at which the injected noise is matched to the real S/N tails
 CLASS_EDGES = (0.0, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5)   # redshift classes of the migration matrix; 5.5-6.5 ... are the bins
 SELECTIONS = {"zphot_plow": "z_phot in bin, P(z < z_lo) < 0.16",     # the same for data and injections
               "zphot_p50": "z_phot in bin, P(z in bin) >= 0.5", "zphot": "z_phot in bin"}
@@ -281,6 +284,32 @@ def pz_width_check(setup: sel.EazySetup, h5file: Path, cfg, m_b: np.ndarray, zml
     return out
 
 
+def catalog_snr_bands(rows: np.ndarray, names: list[str]) -> np.ndarray:
+    """S/N in DJA's 0.5" apertures of the given section-catalog rows, per band of ``names`` (NaN where the band is
+    not in the catalog or not observed)."""
+    dja = Table.read(HERE / "catalog" / "dja_primer_uds_section_z.fits")
+    out = np.full((len(rows), len(names)), np.nan)
+    for k, n in enumerate(names):
+        if f"{n}_flux_aper_1" in dja.colnames:
+            f = np.asarray(np.ma.filled(dja[f"{n}_flux_aper_1"], np.nan), float)[rows]
+            e = np.asarray(np.ma.filled(dja[f"{n}_fluxerr_aper_1"], np.nan), float)[rows]
+            out[:, k] = np.where(e > 0, f / e, np.nan)
+    return out
+
+
+def bouwens21_at(z: np.ndarray) -> np.ndarray:
+    """Bouwens+21 Schechter parameters (log phi*, M*, alpha; rows: z), interpolated linearly in z between its z ~ 6, 7
+    and 8 fits and extrapolated beyond them."""
+    rows = [r for zb in (6, 7, 8) for r in Table.read(HERE / "literature" / f"uvlf_z{zb}_fits.ecsv")
+            if r["reference"] == ANCHOR]
+    zs = np.array([r["z"] for r in rows])
+    p = np.array([[r["log_phi_star"], r["M_star"], r["alpha"]] for r in rows])
+    z = np.atleast_1d(np.asarray(z, float))
+    seg = np.where(z < zs[1], 0, 1)
+    t = (z - zs[seg]) / (zs[seg + 1] - zs[seg])
+    return p[seg] + t[:, None] * (p[seg + 1] - p[seg])
+
+
 def binned(values: np.ndarray, weights: np.ndarray, edges: np.ndarray) -> np.ndarray:
     return np.histogram(values, bins=edges, weights=weights)[0]
 
@@ -298,8 +327,9 @@ def main() -> None:
     ap.add_argument("--n-proc", type=int, default=6, help="eazy-py processes")
     ap.add_argument("--seed", type=int, default=6)
     ap.add_argument("--library-snr", type=float, default=10.0, help="set A: minimum LW S/N of the SED library")
-    ap.add_argument("--noise-scale", type=float, default=1.0,
-                    help="injected noise = this x the DJA catalog error (the fit still gets the catalog error)")
+    ap.add_argument("--noise", choices=("tails", "catalog"), default="tails",
+                    help="injected noise: the catalog error times a factor per band matched to the real negative S/N "
+                         "tails (tails), or the catalog error (catalog); the fit gets the catalog error")
     ap.add_argument("--donor-snr", type=float, default=DONOR_SNR,
                     help="set B: SEDs of real sources with LW S/N >= this, at the injected magnitude or the nearest")
     ap.add_argument("--replot", action="store_true", help="only redraw the figure from <out>/uv_lf_selection.json")
@@ -324,6 +354,7 @@ def main() -> None:
     # the real detections and the catalog fraction f(m_LW), as in uv_lf_photoz.py
     det = detections(st, cfg, model)
     m_real = np.asarray(det["m_lw"], float)
+    matched = np.asarray(det["matched"], bool)
     f_cat = match_fraction(m_real, np.asarray(det["matched"], bool), CATALOG_EDGES)
 
     # injections: R validation set, detection S/N >= 5 in the color aperture
@@ -340,7 +371,7 @@ def main() -> None:
     f_inj = np.where(detected, np.interp(m_inj, 0.5 * (CATALOG_EDGES[1:] + CATALOG_EDGES[:-1]), f_cat), 0.0)
     # simulated photometry and eazy-py fits of the injections, cached: a new selection needs no new simulation
     cache = args.out / "simulation.npz"
-    key = json.dumps({"n_max": args.n_max, "seed": args.seed, "noise_scale": args.noise_scale,
+    key = json.dumps({"n_max": args.n_max, "seed": args.seed, "noise": args.noise,
                       "donor_snr": args.donor_snr, "library_snr": args.library_snr,
                       "dja_h5": str(args.dja_h5.resolve())}, sort_keys=True)
     if cache.is_file() and str(np.load(cache)["key"]) == key:
@@ -361,8 +392,19 @@ def main() -> None:
         pick_b = sel.pick_by_magnitude(setup, m_inj, lw, rng, snr_min=args.donor_snr)
         z_b = setup.zml[pick_b]
         noisy_a, err_a, true_a = sel.simulate_photometry(pz, setup, pick_a, z_a, total_ujy, ra, dec, lw, rng,
-                                                         args.noise_scale)
-        noisy_b, err_b, _ = sel.simulate_photometry(pz, setup, pick_b, z_b, total_ujy, ra, dec, lw, rng, args.noise_scale)
+                                                         1.0)
+        noisy_b, err_b, _ = sel.simulate_photometry(pz, setup, pick_b, z_b, total_ujy, ra, dec, lw, rng, 1.0)
+        scale = np.ones(len(names))
+        if args.noise == "tails":
+            m_obs = m_inj + dm_obs
+            real = matched & (m_real >= TAIL_MAG[0]) & (m_real < TAIL_MAG[1])
+            sim_b = detected & (m_obs >= TAIL_MAG[0]) & (m_obs < TAIL_MAG[1])
+            snr_real = catalog_snr_bands(np.asarray(det["dja_row"], int)[real], names)
+            scale = sel.noise_scale_from_tails(snr_real, (noisy_b / err_b)[sim_b], rng)
+            noisy_a = sel.add_noise(noisy_a, err_a, scale, rng)
+            noisy_b = sel.add_noise(noisy_b, err_b, scale, rng)
+            log.info("injected noise / catalog error per band: %s",
+                     ", ".join(f"{n} {s:.2f}" for n, s in zip(names, scale, strict=True) if s > 1))
         k_uv = uv_band(setup.pivot, names, z_a)
         with np.errstate(divide="ignore", invalid="ignore"):
             M_a = 23.9 - 2.5 * np.log10(true_a[np.arange(len(inj)), k_uv]) - dm_k(z_a)   # catalog units, as the data
@@ -375,10 +417,12 @@ def main() -> None:
 
         pc = np.stack([sel.p_in_bin(p, zgrid, lo, hi) for lo, hi in itertools.pairwise(CLASS_EDGES)], 1)
         sim = {"d": d, "z_a": z_a, "z_b": z_b, "M_a": M_a, "dm_obs": dm_obs, "zml": zml, "pc": pc,
-               "pick_a": pick_a, "pick_b": pick_b, "width": json.dumps(width)}
+               "pick_a": pick_a, "pick_b": pick_b, "width": json.dumps(width),
+               "noise_scale": json.dumps(dict(zip(names, scale.tolist(), strict=True)))}
         np.savez_compressed(cache, key=key, **sim)
     d, z_a, z_b, M_a, dm_obs, zml, pc = (sim[k] for k in ("d", "z_a", "z_b", "M_a", "dm_obs", "zml", "pc"))
     width = json.loads(str(sim["width"]))
+    noise_scale = json.loads(str(sim["noise_scale"]))
 
     # the migration matrix: for each estimator and LW magnitude, T[j, i] = mean weight in observed class j of the
     # detected injections of true class i (set B for z < 4.5, set A above); the real class counts N_obs[j] then give
@@ -387,7 +431,6 @@ def main() -> None:
     nc = len(edges) - 1
     w_a, w_b = estimator_weights(pc[:d.size], zml[:d.size]), estimator_weights(pc[d.size:], zml[d.size:])
     z_phot = np.asarray(det["z_phot"], float)
-    matched = np.asarray(det["matched"], bool)
     pc_real = np.stack([sample_weights(det, lo, hi, "pz") for lo, hi in itertools.pairwise(edges)], 1)
     w_real = estimator_weights(pc_real, z_phot)
     true_class = np.where(np.arange(2 * d.size) < d.size, np.digitize(np.r_[z_a[d], z_b[d]], edges) - 1, -1)
@@ -411,8 +454,10 @@ def main() -> None:
         cw = np.cumsum(w_real["zphot_plow"][bright, jb][srt])
         color = float(col[bright][srt][np.searchsorted(cw, 0.5 * cw[-1])])
         M_real = m_real - color - dm_k(z_mid)
-        # injections on the same definition: true M_UV from the true LW total, observed from the measured one
-        M_true = m_inj - color - dm_k(z_a)
+        # injections: observed M_UV from the measured LW total on the same definition as the data; true M_UV from the
+        # injected SED itself (band nearest rest 1500 A), so that the color spread of the SEDs (emission lines and
+        # Balmer breaks in the LW bands) is part of the transfer and the LF refers to the true rest-UV magnitude
+        M_true = M_a
         wp = prior_weights(inj, cfg, size_prior(z_mid))
         w = np.where(np.isfinite(wp), wp, 0.0)
         # detection completeness (S/N >= 5, no catalog fraction, no photo-z selection) per true M_UV, true z in the bin,
@@ -439,10 +484,9 @@ def main() -> None:
                      "z_hi": zg[:-1, 1:].ravel(), "S": sfun.ravel(), "n_injections": n_s.ravel().astype(int)})
         tab.meta.update({"selection": SELECTIONS[SELECTION_KEY[PRIMARY]], "redshift_bin": [z_lo, z_hi],
                          "definition": "P(detected with S/N >= 5, in the DJA catalog, selected | true z, true M_UV)",
-                         "M_UV": "m_LW - color - DM(z) + 2.5 log10(1 + z), color = "
-                                 f"{color:.2f} (sample median m_LW - m_UV)",
+                         "M_UV": "true rest-UV magnitude of the injected SED (NIRCam band nearest 1500 A)",
                          "size_prior": "r_e = 0.5 kpc at M_UV = -20, r_e ~ L^0.25, 0.25 dex, 10% point sources",
-                         "noise_scale": args.noise_scale, "nan": "fewer than 10 injections"})
+                         "nan": "fewer than 10 injections"})
         tab.write(args.out / f"selection_function_z{zbin}.ecsv", overwrite=True)
         # contamination map: P(detected, in the DJA catalog, selected into the bin | true z, apparent M_UV), with the
         # apparent M_UV that a galaxy of that LW magnitude gets in the sample (at the bin center); set B gives true
@@ -465,7 +509,7 @@ def main() -> None:
                           "definition": "P(detected with S/N >= 5, in the DJA catalog, selected into the bin | true z, "
                                         "apparent M_UV); contaminants are true z < z_lo - 0.5 or > z_hi + 0.5",
                           "M_UV_app": f"m_LW - {color:.2f} - DM({z_mid:g}) + 2.5 log10(1 + {z_mid:g})",
-                          "noise_scale": args.noise_scale, "nan": "fewer than 10 injections"})
+                          "nan": "fewer than 10 injections"})
         ctab.write(args.out / f"contamination_z{zbin}.ecsv", overwrite=True)
         veff = {}
         for k, s_k in {"detection": np.ones(d.size), **{k: w_a[k][:, jb] for k in SELECTIONS}}.items():
@@ -513,7 +557,8 @@ def main() -> None:
         # the short cut corrects for detection only: true z in the bin and the volume of the bin
         in_bin = (z_a >= z_lo) & (z_a < z_hi)
         volume = {"summed P(z), detection only (short cut)": float((COSMO.comoving_volume(z_hi) - COSMO.comoving_volume(z_lo)).to_value(u.Mpc ** 3) * sky)}
-        transfer = {}
+        transfer, expected_b21 = {}, {}
+        phi_b21 = np.nan_to_num(schechter_mag(M_true, *bouwens21_at(z_a).T))   # Bouwens+21 at each injection's z
         for k, s_k in {**{FULL_KEY[k]: w_a[k][:, jb] for k in SELECTIONS},
                        "summed P(z), detection only (short cut)": np.ones(d.size)}.items():
             s_full = np.zeros(len(inj))
@@ -524,6 +569,10 @@ def main() -> None:
                                        weights=(w * dvdz * f_inj * s_full)[sel_z])
             den, _ = np.histogram(M_true[sel_z], bins=M_TRUE_EDGES, weights=(w * dvdz)[sel_z])
             transfer[k] = np.nan_to_num(num / np.where(den > 0, den, np.inf)[None, :])
+            num_b, _, _ = np.histogram2d(M_obs_a[sel_z], M_true[sel_z], bins=(M_EDGES, M_TRUE_EDGES),
+                                         weights=(w * dvdz * f_inj * s_full * phi_b21)[sel_z])
+            expected_b21[k] = volume[k] * np.nan_to_num(num_b / np.where(den > 0, den, np.inf)[None, :]) \
+                @ np.diff(M_TRUE_EDGES)
         dmt = np.diff(M_TRUE_EDGES)
 
         # the fits use the observed M_UV bins brighter than the 50% detection completeness limit
@@ -556,7 +605,7 @@ def main() -> None:
             phi[k] = ratio(counts[k], mu) * intrinsic / dM
             model[k] = {"raw_counts": raw[k].tolist(), "interlopers": (raw[k] - counts[k]).tolist(),
                         "expected": mu.tolist(),
-                        "expected_bouwens21": (volume[k] * T @ (literature_phi(ref, mt) * dmt)).tolist(),
+                        "expected_bouwens21": expected_b21[k].tolist(),
                         # selected sample per galaxy in the bin (the bin volume, not the window)
                         "completeness": ratio(mu, volume["summed P(z), detection only (short cut)"] * intrinsic).tolist()}
         Mc = 0.5 * (M_EDGES[1:] + M_EDGES[:-1])
@@ -594,7 +643,7 @@ def main() -> None:
                  ref["M_star"], ref["log_phi_star"], ", ".join(f"{k} {v:+.2f}" for k, v in dex.items()))
     (args.out / "uv_lf_selection.json").write_text(json.dumps(
         {"area_arcmin2": float(area), "n_injections": len(inj), "n_detected": int(detected.sum()),
-         "noise_scale": args.noise_scale, "pz_width_check": width, "bins": results}, indent=1))
+         "noise_scale": noise_scale, "pz_width_check": width, "bins": results}, indent=1))
     plot(results, args.out / "uvlf_selection.png")
     plot_lf(results, args.out / "uvlf_z678_selection.png", PRIMARY, area)
     plot_selection_function(results, args.out / "selection_function.png")
