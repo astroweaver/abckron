@@ -149,9 +149,19 @@ def test_cli_noise_and_measure(tmp_path: Path) -> None:
     assert man["params"]["n_detections"] == 48 and "measured" in (m1 / "measure.log").read_text()
 
 
+def test_detect_stamp_above_threshold_everywhere() -> None:
+    """A stamp that is above the threshold almost everywhere (a cluster core or a bright halo) overflows a buffer of
+    the image size; detect() uses cfg.pixstack and detects it."""
+    from abckron.detect import detect
+
+    det = (3.0 + np.random.default_rng(1).normal(0, 1, (321, 321))).astype(np.float32)
+    objs, seg = detect(det, DetectionConfig())
+    assert len(objs) > 0 and (seg > 0).mean() > 0.9
+
+
 def test_detect_buffer_cap_gives_the_same_detections() -> None:
-    """detect() caps SEP's pixel buffer at the image size (2026-12-07 speed-up): same objects and segmentation as
-    with the full 5,000,000-pixel buffer, and the cached filter kernel is shared and read-only."""
+    """detect() gives the same objects and segmentation as a direct SEP call with the full 5,000,000-pixel buffer,
+    and the cached filter kernel is shared and read-only."""
     import sep
 
     from abckron.config import DetectionConfig

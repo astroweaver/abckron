@@ -64,11 +64,12 @@ def detect(det: np.ndarray, cfg: DetectionConfig) -> tuple[np.ndarray, np.ndarra
         segmentation map (int32), in which object i has the value i + 1.
 
     The whole image is detected at once (tiled detection is not implemented; `DetectionConfig` rejects
-    `tile_pix` > 0). SEP allocates its pixel buffer on every call; an image never needs more buffer pixels
-    than it has, so the buffer is `cfg.pixstack` capped at the image size. Detections are the same; on a
-    321 x 321 px injection stamp the call takes 8 instead of 34 ms.
+    `tile_pix` > 0). The pixel buffer is `cfg.pixstack`, not capped at the image size: SEP overflows a buffer of
+    the image size when most pixels are above the threshold (a stamp in a cluster core or a bright halo; UNCOVER),
+    and a 321 x 321 px stamp that is S/N 5 everywhere needs more than 103,041 buffer pixels. The call takes about
+    34 ms on such a stamp instead of 8 ms with the cap.
     """
-    sep.set_extract_pixstack(int(min(cfg.pixstack, det.size)))
+    sep.set_extract_pixstack(int(cfg.pixstack))
     sep.set_sub_object_limit(cfg.sub_object_limit)
     objs, seg = sep.extract(native(det), cfg.thresh, err=None, minarea=cfg.minarea,
                             filter_kernel=detection_kernel(cfg.filter_fwhm_pix), filter_type=FILTER_TYPE,
