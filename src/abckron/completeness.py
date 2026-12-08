@@ -318,12 +318,13 @@ def figure(comp: Table, trans: Table, path: Path, title: str) -> None:
         s = (trans["estimator"] == est) & (trans["binned_in"] == "true") & np.isin(np.asarray(trans["mag_lo"], float),
                                                                                     sorted(shown))
         mid = 0.5 * (trans["mag_lo"][s] + trans["mag_hi"][s])
-        a2.fill_between(mid, trans["dm_16"][s], trans["dm_84"][s], color=col, alpha=0.15, lw=0)
-        a2.plot(mid, trans["dm_50"][s], color=col, lw=1.6, label=name)
-    a2.axhline(0, color="0.4", lw=0.7)
+        a2.fill_between(mid, trans["dm_16"][s], trans["dm_84"][s], color=col, alpha=0.15, lw=0,
+                        label=f"{name}, 16-84%")
+        a2.plot(mid, trans["dm_50"][s], color=col, lw=1.6, label=f"{name}, median")
+    a2.axhline(0, color="0.4", lw=0.7, label="m_obs = m_true")
     a2.set_xlabel("true total magnitude (AB)")
     a2.set_ylabel("m_obs - m_true (mag; < 0: too bright)")
-    a2.set_title("completeness >= 5%: median, 16-84%", fontsize=9)
+    a2.set_title("detected injections, where completeness >= 5%", fontsize=9)
     a2.legend(fontsize=8, frameon=False)
     fig.suptitle(title, fontsize=10)
     fig.tight_layout()

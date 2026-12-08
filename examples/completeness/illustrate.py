@@ -89,7 +89,8 @@ def fig_transfer(s: InjectionSample, path: Path) -> dict:
         T, _ = s.transfer_matrix(Z10, t_edges, o_edges, est, SNR_CUT)
         P = T / np.clip(T.sum(1, keepdims=True), 1e-12, None)          # P(m_obs | m_true, detected)
         im = a.pcolormesh(t_edges, o_edges, np.log10(np.clip(P.T, 1e-4, None)), cmap="magma", vmin=-3.5, vmax=-0.3)
-        a.plot([24, 30.5], [24, 30.5], color="w", lw=0.8, ls=":")
+        a.plot([24, 30.5], [24, 30.5], color="w", lw=0.8, ls=":", label="m_obs = m_true")
+        a.legend(fontsize=8, frameon=False, labelcolor="w", loc="lower left")
         a.set_title(NAME[est], fontsize=10)
         a.set_xlabel("true total magnitude (AB)")
         out[est] = float(np.nansum(P[(t_edges[:-1] > 27.9) & (t_edges[:-1] < 28.1)][:, o_edges[:-1] < 27.25]))
@@ -202,11 +203,11 @@ def fig_closure(mock_src: InjectionSample, fit_src: InjectionSample, path: Path,
         a.scatter(v[:, 0], v[:, 1], s=7, color=col, alpha=0.5, lw=0, label=label)
         summary[key] = {"m_star_median": float(np.median(v[:, 0])), "m_star_sd": float(np.std(v[:, 0])),
                         "alpha_median": float(np.median(v[:, 1])), "alpha_sd": float(np.std(v[:, 1]))}
-    a.axvline(LF.m_star, color="k", lw=0.8)
+    a.axvline(LF.m_star, color="k", lw=0.8, label=f"input m* = {LF.m_star:g}, alpha = {LF.alpha:g}")
     a.axhline(LF.alpha, color="k", lw=0.8)
     a.set_xlabel("fitted m* (AB)")
     a.set_ylabel("fitted alpha")
-    a.set_title(f"{n_mock} mock catalogs of ~{n_obs:.0f} sources; truth: lines", fontsize=9)
+    a.set_title(f"{n_mock} mock catalogs of ~{n_obs:.0f} sources", fontsize=9)
     a.legend(fontsize=8, frameon=False)
     fig.tight_layout()
     fig.savefig(path, dpi=130)

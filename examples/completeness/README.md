@@ -185,7 +185,10 @@ variance.
 
 ## Coverage
 
-The weights are only as good as the number of injections near the target population. `completeness.json` gives the
+The weights are only as good as the number of injections near the target population. The injections of a bin carry
+importance weights w (target population over the injected one); their effective number n_eff = (sum w)^2 / sum w^2
+is the number of unweighted injections with the same statistical power, and it is smaller for size priors far from
+the injected sizes. `completeness.json` gives the
 fewest effective injections n_eff = (sum w)^2 / sum w^2 in a 0.25 mag bin where the completeness is between 5 and
 95%; the error of C is sqrt(C (1 - C) / n_eff). For the 192,000 R injections of MINERVA UDS LW, a median r_e of 0.06"
 at 27 mag keeps n_eff >= 112 per bin in each third of the depth range (error of C <= 0.02); a median of 0.04" gives

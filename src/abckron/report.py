@@ -218,12 +218,13 @@ def pick_examples(model: Any, sets: list[Any], tots: dict[str, list[np.ndarray]]
              "Crowded compact source": pc & (mfrac >= 0.05) & (s.snr > 10) & (np.abs(rb - 1) < 0.25),
              "Faint extended galaxy": ext & (s.snr_true >= 6) & (s.snr_true < 12)}
     rng = np.random.default_rng(seed)
-    out = []
+    out, used = [], set()
     for title, m in cands.items():
-        c = np.flatnonzero(m & np.isfinite(rb))
+        c = np.setdiff1d(np.flatnonzero(m & np.isfinite(rb)), list(used))
         if c.size == 0:
             continue
         i = int(rng.choice(c))
+        used.add(i)
         yy, ww = neighbors(model.lookup, f, i)
         out.append({"title": title, "snr": float(s.snr[i]), "c_true": float(truth[i] / d.u[i]),
                     "c_kron": float(kron[i] / d.u[i]), "c_abckron": float(bk[i] / d.u[i]), "logc": yy, "w": ww})
@@ -254,13 +255,14 @@ def fig_totcor(tc: dict[str, np.ndarray], path: Path) -> None:
     axes = axes[0]
     for ax, (e, name, col) in zip(axes, panels):
         ok = np.isfinite(tc[e]) & (tc["snr"] >= 5)
-        ax.scatter(tc["snr"][ok], tc[e][ok], s=1, c="0.6", alpha=0.25, lw=0, rasterized=True)
+        ax.scatter(tc["snr"][ok], tc[e][ok], s=1, c="0.6", alpha=0.25, lw=0, rasterized=True, label="sources")
         mid, q = _running(tc["snr"][ok], tc[e][ok], edges)
         if len(mid):
-            for j, ls in enumerate(("-", "--", ":")):
-                ax.plot(mid, q[:, j], color=col, lw=1.6 if j == 0 else 1.0, ls=ls)
+            for j, (ls, lab) in enumerate((("-", "median"), ("--", "84th percentile"), (":", "97.5th percentile"))):
+                ax.plot(mid, q[:, j], color=col, lw=1.6 if j == 0 else 1.0, ls=ls, label=lab)
         for yv in (5, 10):
-            ax.axhline(yv, color="0.3", lw=0.6, ls=(0, (2, 3)))
+            ax.axhline(yv, color="0.3", lw=0.6, ls=(0, (2, 3)), label="tot_cor = 5, 10" if yv == 5 else None)
+        ax.legend(fontsize=7, frameon=False, loc="upper right", markerscale=6)
         ax.set_xscale("log")
         ax.set_yscale("log")
         ax.set_xlim(4.5, 1500)
@@ -297,19 +299,22 @@ def fig_neighbors(ex: list[dict[str, Any]], path: Path) -> None:
     import matplotlib.pyplot as plt
     import matplotlib.ticker
     fig, axes = plt.subplots(1, len(ex), figsize=(2.6 * len(ex) + 0.4, 2.8), squeeze=False)
-    bins = np.logspace(np.log10(0.6), np.log10(8), 30)
+    bins = np.logspace(np.log10(0.3), np.log10(16), 40)
     for ax, q in zip(axes[0], ex):
-        ax.hist(10 ** q["logc"], bins=bins, weights=q["w"], color="0.8", lw=0)
-        for v, col, ls in ((q["c_abckron"], COL_BK, "-"), (q["c_kron"], COL_AP, ":"), (q["c_true"], "0.1", "-")):
-            ax.axvline(v, color=col, ls=ls, lw=1.3)
+        ax.hist(10 ** q["logc"], bins=bins, weights=q["w"], color="0.8", lw=0, label="accepted injections")
+        for v, col, ls, lab in ((q["c_abckron"], COL_BK, "-", "ABC-Kron"), (q["c_kron"], COL_AP, ":", "Kron (v / u)"),
+                                (q["c_true"], "0.1", "-", "true")):
+            ax.axvline(v, color=col, ls=ls, lw=1.3, label=lab)
         ax.set_xscale("log")
-        ax.set_xlim(0.6, max(8.0, 1.3 * max(q["c_kron"], q["c_true"], q["c_abckron"])))
+        vals = (q["c_kron"], q["c_true"], q["c_abckron"])
+        ax.set_xlim(min(0.6, 0.8 * min(vals)), max(8.0, 1.3 * max(vals)))
         ax.xaxis.set_major_locator(matplotlib.ticker.FixedLocator([0.7, 1, 2, 4, 8, 16, 32]))
         ax.xaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%g"))
         ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
         ax.set_yticks([])
         ax.set_title(f"{q['title']}\nS/N {q['snr']:.0f}", fontsize=8)
         ax.set_xlabel("c = total / u", fontsize=8)
+    axes[0][0].legend(fontsize=6.5, frameon=False, loc="upper right")
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
