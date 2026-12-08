@@ -156,7 +156,7 @@ the median r_e at 27 mag is 0.080", m* = 26.52 AB, and the PRIMER-UDS section is
 
 `uv_lf_photoz.py` derives the UV LFs of the example section at z ~ 6, 7 and 8 and compares them with the literature.
 The completeness is that of detection and of ABC-Kron's total (the injections). The redshift selection enters only
-as DJA's P(z) weights; its own completeness and contamination are not modeled (see "Next step" below).
+as DJA's P(z) weights; its own completeness and contamination follow in "The photo-z selection function".
 
 ```bash
 python ../completeness/uv_lf_photoz.py primer-uds --z 6 7 8 --out uv_lf
@@ -269,18 +269,69 @@ should be read as an upper envelope.
 - Selecting on the p(z) peak loses faint z ~ 6 galaxies whose p(z) is broad or has two peaks. At M_UV = -18.75 and
   -18.25 it keeps 6 and 9 galaxies, where Bouwens+21 predicts 16 and 20 and the summed P(z) gives 19 and 17.
 
-### Next step: the photo-z selection function
+### The photo-z selection function
 
-ABC-Kron supplies one total, from the LW detection image, applied to all bands; the colors come from the
-color-aperture fluxes. A full selection function therefore keeps the existing single-image injections for detection
-and the total, and adds only the color part:
-1. Model SEDs (UV slope, Lyman break, emission lines) on a grid of z and M_UV.
-2. Their fluxes in each band's color aperture, with that band's noise.
-3. One EAZY run on the whole injection catalog, with DJA's templates and settings (minutes on a laptop).
-4. The same z_phot or P(z) cut as the data.
+`uv_lf_selection.py` (module `abckron.selection`) measures the redshift selection that the summed-P(z) counts above
+leave out, with the same detections, catalog fraction f and validation injections. ABC-Kron gives one total, from the
+LW image, for all bands, so the detection of each injected source stays as it is; it gets per-band fluxes:
 
-This gives the selection S(M_UV, z) and V_eff(M_UV) = integral of S(M_UV, z) dV/dz dz, which replace the P(z)
-weights and the catalog fraction used here. The same run on lower-redshift SEDs measures the contamination.
+- Set A (completeness): true z uniform in 4.5-9.5, and the SED of a DJA galaxy with 4 <= z_ml < 9.5 and LW S/N >= 10
+  (its eazy-py template combination), scaled to the injected LW total.
+- Set B (interlopers): the SED and z_ml of a DJA source 1.5 mag brighter than the injected total, dimmed to it.
+- Every band gets the catalog error of the nearest DJA source and Gaussian noise. One eazy-py run with DJA's templates
+  and zeropoints, without the magnitude prior (as DJA's z_phot), fits all detected injections of both sets: 21,974
+  rows in 43 s on 6 processes.
+
+```bash
+python ../completeness/uv_lf_selection.py primer-uds \
+    --dja-h5 .../primer-uds-south-grizli-v7.2-fix.eazypy.h5 --out uv_lf_selection
+```
+
+The selection function, the effective volume, the expected interlopers and the binned LF:
+
+    S(M_UV, z)  = fraction of set A at true (M_UV, z) that is detected (S/N >= 5), in the DJA catalog and selected
+    V_eff(M_UV) = sum over z cells of S(M_UV, z) dV(z)
+    I(m_LW)     = r(m_LW) N_low(m_LW)
+    phi         = (N - I) / (V_eff dM)
+
+- Selected: z_phot in the bin (weight 0 or 1) or P(z in bin) (the summed-P(z) count). True z runs over 4.5-9.5, so
+  galaxies from neighboring bins enter V_eff, as they enter the data.
+- r: for the detected set-B sources with true z < 4.5, the fraction with z_phot in the bin, or their mean P(z in bin).
+- N_low: the real detections in the DJA catalog with z_phot < 4.5, per 0.5 mag of LW magnitude.
+- N: the real count per 0.5 mag of M_UV (z_phot in the bin, or summed P(z)), with the interlopers removed per LW
+  magnitude.
+
+![Photo-z selection function and UV LFs at z ~ 6, 7 and 8](images/uvlf_selection.png)
+
+*Top: photo-z completeness, V_eff of the redshift selection divided by V_eff of detection alone (detected, in the DJA
+catalog, true z in the bin), for z_phot in the bin (black) and P(z in bin) (green). Middle: real counts per 0.5 mag of
+LW magnitude (steps) and the expected interlopers from z < 4.5 (dashed), for z_phot in the bin (black) and summed P(z)
+(red); totals in the legend. Bottom: binned LFs; the short cut of the section above (open red squares), and the full
+selection with summed P(z) (green diamonds) and with z_phot in the bin (black circles). Dotted: Bouwens+21.*
+
+| | z ~ 6 | z ~ 7 | z ~ 8 |
+|---|---|---|---|
+| photo-z completeness at M_UV = -18.25, z_phot / P(z) | 0.54 / 0.57 | 0.99 / 0.62 | 0.54 / 0.46 |
+| summed P(z) of the real galaxies | 99.5 | 60.1 | 36.7 |
+| of which expected from z < 4.5 | 50 [44, 59] | 23 [20, 27] | 21 [17, 27] |
+| z_phot in the bin: real galaxies / expected from z < 4.5 | 55 / 24 | 80 / 29 | 20 / 12 |
+| faint end, short cut (dex) | +0.06 | +0.22 | +0.46 |
+| faint end, summed P(z), full selection (dex) | -0.11 [-0.22, -0.06] | +0.10 [+0.04, +0.13] | +0.24 [0.00, +0.35] |
+| faint end, z_phot in the bin, full selection (dex) | -0.40 | +0.13 | 0.00 |
+
+Faint end: the mean of log10(phi / phi_Bouwens+21) over the M_UV > -20.5 bins with galaxies. Brackets: set-B SEDs
+from sources 0.75 and 2.5 mag brighter than the injected total instead of 1.5.
+
+- At z ~ 8, 46-73% of the summed P(z) comes from galaxies at z < 4.5. The short cut puts the faint end 0.46 dex
+  above Bouwens+21; with the full selection it is +0.24 [0.00, +0.35] dex.
+- At z ~ 6 and 7 the photo-z losses (completeness 0.5-0.9 at M_UV > -19) and the interlopers largely cancel: the full
+  selection moves the faint end by -0.17 and -0.12 dex.
+- An SED library of S/N >= 30 galaxies instead of S/N >= 10 changes the photo-z completeness by at most 0.1 and the
+  faint end by at most 0.04 dex.
+- The interloper rate depends on the set-B SEDs (the brackets); it is the largest systematic here.
+- In the data the z_phot count at z ~ 6 is 0.55 of the summed P(z); in set A the two completenesses are equal. The
+  simulated p(z) are narrower than the real ones (catalog errors only, no flux systematics), so the z_phot V_eff is
+  too large and its z ~ 6 faint end (-0.40 dex) is a lower bound.
 
 ## Coverage
 
