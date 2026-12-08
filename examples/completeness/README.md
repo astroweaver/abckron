@@ -164,14 +164,16 @@ python ../completeness/uv_lf_photoz.py primer-uds --z 6 --out uv_lf_z6
 - Sample: detections with S/N >= 5, matched to the DJA PRIMER-UDS v7.2 catalog cut to the section
   (`catalog/dja_primer_uds_section_z.fits`: 0.5" aperture fluxes in 22 HST, NIRCam and MIRI bands and EAZY
   redshifts), with 5.5 <= z_phot < 6.5: 57 galaxies in 6.3 arcmin^2 (15,200 Mpc^3).
-- M_UV: ABC-Kron's LW total times the F115W / LW color in the 0.5" apertures (each corrected to total for a point
-  source), in flat LCDM with H0 = 70 (the cosmology of the Bouwens LFs).
+- M_UV: ABC-Kron's LW total times the F115W / LW color in DJA's 0.5" apertures, in flat LCDM with H0 = 70 (the
+  cosmology of the Bouwens LFs).
 - Binned LF: N / (V C) per 0.5 mag, C from the injections with a size relation r_e = 0.5 kpc at M_UV = -20,
   r_e ~ L^0.25; open symbols where C < 50%.
 - Forward-model fit: Schechter LF mapped to observed LW magnitude with the transfer matrix of ABC-Kron, Poisson
   likelihood. The section holds about one galaxy brighter than M*, so the brightest Bouwens+21 bin (M_UV = -22.5,
-  phi = (2 +- 2) 10^-6 Mpc^-3 mag^-1) is added to the likelihood (chi^2) to anchor the bright end
-  (`--anchor-bins N` uses the N brightest); M*, phi* and alpha are free.
+  phi = (2 +- 2) 10^-6 Mpc^-3 mag^-1) anchors the bright end (`--anchor-bins N` uses the N brightest). It enters as
+  Poisson counts (a relative error sigma / phi is N = (phi / sigma)^2 galaxies in the volume N / phi), which keeps its
+  constraint in log phi: a 100% error is +0.3 dex at a density 1.5 dex below phi at M*, so it fixes the exponential
+  cutoff. M*, phi* and alpha are free.
 - Literature (`literature/`, with references): Bouwens+21 (z = 5.9) and Bouwens+22 (z = 6) binned LFs and Schechter
   fits. Spectroscopic LFs are lower (incomplete) and are not shown.
 
@@ -179,13 +181,14 @@ python ../completeness/uv_lf_photoz.py primer-uds --z 6 --out uv_lf_z6
 
 *Left: z ~ 6 UV LF of the section (filled circles: N / (V C) with C >= 50%; open: C < 50%; blue: forward-model fit
 and its 68% region; open square: the Bouwens+21 bin that anchors the bright end) with the literature. Right:
-observed counts against LW magnitude and the forward model of the best fit.*
+observed counts against LW magnitude (solid: ABC-Kron totals; dashed: DJA's Kron totals of the same galaxies) and
+the forward model of the best fit.*
 
-The binned estimate follows Bouwens+21 and +22 down to M_UV = -17.75. The fit gives M* = -20.59 (68%: -20.94 to
--20.07), log phi* = -2.82 (-3.22 to -2.51) and alpha = -1.22 (-1.57 to -0.82), against M* = -20.93, alpha = -1.93 of
-Bouwens+21; with the five brightest Bouwens+21 bins as anchor (`--anchor-bins 5`) M* = -20.70 and alpha = -1.53.
-Between M_UV = -21.5 and -20.5 the section's few bright galaxies lie above the literature, and they pull the fit with
-one anchor bin.
+The binned estimate follows Bouwens+21 and +22 down to M_UV = -17.75. The fit gives M* = -20.61 (68%: -21.12 to
+-20.18), log phi* = -2.83 (-3.23 to -2.52) and alpha = -1.23 (-1.60 to -0.83), against M* = -20.93, alpha = -1.93 of
+Bouwens+21; with the five brightest Bouwens+21 bins as anchor (`--anchor-bins 5`) M* = -20.71 and alpha = -1.53.
+Between M_UV = -21.5 and -20.5 the section's few bright galaxies lie above the literature and raise phi there. The
+DJA Kron totals of the same galaxies give a similar magnitude distribution as ABC-Kron's.
 
 The faint-end slope depends on the redshift selection, which the injections do not model. Requiring also a
 well-constrained redshift (`--z-quality`: 16th and 84th percentiles within 0.5 of the bin edges) keeps 34 of the 57

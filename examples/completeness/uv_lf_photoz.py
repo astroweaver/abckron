@@ -8,10 +8,8 @@ What the script does, and why:
    (16th and 84th percentiles within 0.5 of the bin edges), which removes most faint candidates and flattens the
    faint end unless its selection function is modeled.
 2. UV magnitudes. The total LW flux is ABC-Kron's. The UV flux is the flux in a band redward of the Lyman break (F115W
-   at z ~ 6, rest ~1640 A; F150W at z ~ 7, rest ~1900 A) times its color with the LW stack in the 0.5" apertures, each
-   aperture corrected to total with DJA's point-source correction (the sources are compact, so this also removes
-   the PSF difference between the bands). M_UV = m_UV - DM(z) + 2.5 log10(1 + z), in the literature's cosmology
-   (flat, H0 = 70, Omega_m = 0.3).
+   at z ~ 6, rest ~1640 A; F150W at z ~ 7, rest ~1900 A) times its color with the LW stack in DJA's 0.5" apertures.
+   M_UV = m_UV - DM(z) + 2.5 log10(1 + z), in the literature's cosmology (flat, H0 = 70, Omega_m = 0.3).
 3. Binned LF (the usual 1/V_eff estimate): phi = N / (V x C), with V the comoving volume of the redshift bin over the
    valid area and C the completeness at the bin's apparent magnitude, from the injections weighted to a size prior.
    It corrects for missed sources but not for magnitude scatter (Eddington bias). Bins with C < 0.5 are open symbols.
@@ -19,7 +17,10 @@ What the script does, and why:
    transfer matrix of ABC-Kron (completeness and scatter together, from the calibration injections) and fitted to the
    observed counts with a Poisson likelihood. A 6 arcmin^2 section holds about one galaxy brighter than M*, so the
    bright end is anchored with the brightest literature bin(s) (Bouwens+21; --anchor-bins, default the brightest, at
-   M_UV = -22.5 for z ~ 6): their chi^2 is added to the likelihood, and M*, phi* and alpha are free. UV and LW magnitudes are taken equal (f_nu flat, beta = -2).
+   M_UV = -22.5 for z ~ 6). A bin with relative error sigma / phi counts as N = (phi / sigma)^2 galaxies in the
+   volume N / phi (per magnitude) and enters the likelihood as Poisson counts, which keeps its constraint in log
+   phi: the z ~ 6 bin (100% error, N = 1) lies 1.5 dex below phi at M* and fixes the exponential cutoff. M*, phi*
+   and alpha are free. UV and LW magnitudes are taken equal (f_nu flat, beta = -2).
 5. Comparison: Bouwens+21 and Bouwens+22 binned LFs and Schechter fits (literature/, copied from verified entries of
    the odyssey LF registry). Spectroscopic LFs are lower (incomplete) and are not shown.
 
@@ -101,19 +102,20 @@ def select(st: dict, cfg, model, z_lo: float, z_hi: float, uv_band: str, z_quali
         sel &= (z16 > z_lo - 0.5) & (z84 < z_hi + 0.5)
     i, k = np.flatnonzero(sel), j[sel]
 
-    def tot_aper(b: str) -> tuple[np.ndarray, np.ndarray]:
-        corr = np.asarray(dja[f"{b}_tot_corr"], float)[k]
-        return np.asarray(dja[f"{b}_flux_aper_1"], float)[k] * corr, np.asarray(dja[f"{b}_fluxerr_aper_1"], float)[k] * corr
-    num, den = np.zeros(i.size), np.zeros(i.size)
-    for b in LW:                                   # the LW stack: inverse-variance mean of the three bands
-        f, e = tot_aper(b)
-        w = np.where(e > 0, 1 / e**2, 0.0)
-        num, den = num + w * f, den + w
-    f_uv, _ = tot_aper(uv_band)
+    def lw_stack(flux: str, err: str) -> np.ndarray:
+        """Inverse-variance mean of the F277W, F356W and F444W fluxes (uJy), as the LW detection stack."""
+        num, den = np.zeros(i.size), np.zeros(i.size)
+        for b in LW:
+            f, e = np.asarray(dja[f"{b}_{flux}"], float)[k], np.asarray(dja[f"{b}_{err}"], float)[k]
+            w = np.where(e > 0, 1 / e**2, 0.0)
+            num, den = num + w * f, den + w
+        return num / den
+    f_uv = np.asarray(dja[f"{uv_band}_flux_aper_1"], float)[k]
     t_lw = np.asarray(totals["total"], float)[i]
-    m_uv = ab(t_lw * f_uv / (num / den))
+    m_uv = ab(t_lw * f_uv / lw_stack("flux_aper_1", "fluxerr_aper_1"))
     out = Table({"det_id": np.asarray(totals["det_id"])[i], "z_phot": z[i], "m_lw": ab(t_lw), "m_uv": m_uv,
-                 "M_UV": m_uv - dm_k(z[i]), "snr": snr[i]})
+                 "M_UV": m_uv - dm_k(z[i]), "snr": snr[i],
+                 "m_lw_dja_kron": ab(1e3 * lw_stack("tot_1", "etot_1"))})       # DJA Kron total (uJy -> nJy)
     info = {"n_detected_snr5": int(np.sum((snr >= SNR_CUT) & np.asarray(totals["selected"], bool))),
             "n_matched": int(match.sum()), "n_selected": int(sel.sum())}
     return out, info
@@ -180,7 +182,8 @@ def main() -> None:
     anchor = lit_b[(lit_b["reference"] == ANCHOR) & ~lit_b["upper_limit"] & (lit_b["phi"] > 0)]
     anchor.sort("M_UV")
     anchor = anchor[:args.anchor_bins]
-    a_err = 0.5 * (anchor["phi_err_lo"] + anchor["phi_err_hi"])
+    a_n = (np.asarray(anchor["phi"]) / (0.5 * (np.asarray(anchor["phi_err_lo"]) + np.asarray(anchor["phi_err_hi"])))) ** 2
+    a_vol = a_n / np.asarray(anchor["phi"])         # equivalent volume x magnitude of each anchor bin (Mpc^3 mag)
 
     def expected(theta: np.ndarray) -> np.ndarray:
         log_phi, m_star, alpha = theta
@@ -189,8 +192,8 @@ def main() -> None:
     def neg2lnl(theta: np.ndarray) -> float:
         mu = np.clip(expected(theta), 1e-12, None)
         cash = 2 * np.sum(mu - counts * np.log(mu))
-        model_a = schechter_mag(np.asarray(anchor["M_UV"]), *theta)
-        return float(cash + np.sum(((model_a - anchor["phi"]) / a_err) ** 2))
+        mu_a = np.clip(schechter_mag(np.asarray(anchor["M_UV"]), *theta) * a_vol, 1e-12, None)
+        return float(cash + 2 * np.sum(mu_a - a_n * np.log(mu_a)))
     start = np.array([lit_s["log_phi_star"][0], lit_s["M_star"][0], lit_s["alpha"][0]])
     best = minimize(neg2lnl, start, method="Nelder-Mead", options={"xatol": 1e-4, "fatol": 1e-5, "maxiter": 4000})
     rng = np.random.default_rng(1)                      # 68% region: random draws within delta(-2 ln L) <= 3.53 (3 dof)
@@ -233,7 +236,9 @@ def main() -> None:
     a.set_title(f"z = {z_lo:g}-{z_hi:g}: {info['n_selected']} galaxies in "
                 f"{area_sr * (180 / np.pi * 60) ** 2:.1f} arcmin^2", fontsize=9)
     mo = 0.5 * (o_edges[:-1] + o_edges[1:])
-    b.step(mo, counts, where="mid", color="k", lw=1.4, label="observed (ABC-Kron, LW)")
+    b.step(mo, counts, where="mid", color="k", lw=1.4, label="observed, ABC-Kron total (LW)")
+    dja_counts, _ = np.histogram(sample["m_lw_dja_kron"], bins=o_edges)
+    b.step(mo, dja_counts, where="mid", color="k", lw=1.2, ls="--", label="same galaxies, DJA Kron total (LW)")
     b.step(mo, expected(best.x), where="mid", color="#1d2bd8", lw=1.4, label="forward model, best fit")
     b.plot(m_true, volume * schechter_mag(m_true - dm_k(z_mid), *best.x) * 0.25, color="0.5", lw=1.0, ls="--",
            label="intrinsic (same fit)")
