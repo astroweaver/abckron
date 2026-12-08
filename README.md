@@ -169,8 +169,8 @@ abckron run IMAGES_DIR --catalog SUPER_CATALOG.fits --out my-field     # --catal
 ```
 
 `IMAGES_DIR` holds either one science and one weight image per band (file names that differ only in the band and in
-sci / wht, as DJA mosaics) or the prepared images of an aperpy run (`docs/inputs.md`). The run takes about 12 minutes
-on eight cores for a 4096 x 4096 pixel image, most of it for the injections. It writes `my-field/totals.fits`,
+sci / wht, as DJA mosaics) or the prepared images of an aperpy run (`docs/inputs.md`). The run takes about 14 minutes
+on eight cores for a 6144 x 6144 pixel image, most of it for the injections. It writes `my-field/totals.fits`,
 the configuration `my-field/<name>.toml`, and the model, validation and report under `my-field/runs/`.
 
 ### Step by step

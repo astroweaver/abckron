@@ -7,10 +7,10 @@ and closes the connection after the section's last row. Only the section is writ
 at that row, so a section in the lower part of a mosaic (small y) needs a smaller part of the file. The log gives
 the megabytes downloaded per file.
 
-Example (the section used in examples/primer_uds; 4.3 GB downloaded, 0.4 GB written):
+Example (the section used in examples/primer_uds; 4.9 GB downloaded, 0.9 GB written):
 
     python get_dja_cutout.py --root primer-uds-grizli-v7.0 --bands f277w f356w f444w \\
-        --ra 34.38770 --dec -5.25977 --size 4096 --out data/cutouts
+        --ra 34.38770 --dec -5.25977 --size 6144 --out data/cutouts
 
 Writes <out>/<root>-<band>_{sci,wht}.fits (float32) with the WCS of the section, the original BUNIT, PHOTFNU and ZP
 keywords, and the section origin in the mosaic (CUTX0, CUTY0, zero-based).
@@ -126,7 +126,7 @@ def main() -> None:
     ap.add_argument("--bands", nargs="+", required=True, help="filters, e.g. f277w f356w f444w")
     ap.add_argument("--ra", type=float, required=True, help="section center (deg)")
     ap.add_argument("--dec", type=float, required=True, help="section center (deg)")
-    ap.add_argument("--size", type=int, default=4096, help="section side in mosaic pixels")
+    ap.add_argument("--size", type=int, default=6144, help="section side in mosaic pixels")
     ap.add_argument("--out", type=Path, required=True, help="output directory")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")

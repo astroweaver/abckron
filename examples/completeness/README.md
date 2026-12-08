@@ -6,10 +6,10 @@ same detection and photometry as the catalog. They therefore include blending, b
 correlated noise of the mosaic, to which the faint end of a steep luminosity function is most sensitive. On the
 PRIMER-UDS example, for compact sources (median r_e 0.08" at 27 mag, as expected at z = 10):
 
-- Blending: completeness reaches only about 95% for bright sources. The remaining 5% are merged with, or absorbed
+- Blending: completeness reaches only about 97% for bright sources. The remaining 3% are merged with, or absorbed
   by, a neighbor. Simulations in blank noise give 100%.
 - Boosting by neighbors and noise: a 28.0 mag source is measured more than 0.75 mag too bright in 20% of the cases
-  with the SExtractor Kron total and in 4.8% with ABC-Kron, because neighbor light falls into the Kron aperture or
+  with the SExtractor Kron total and in 5.2% with ABC-Kron, because neighbor light falls into the Kron aperture or
   noise enlarges the Kron radius. Blank-noise simulations contain neither, and miss this tail, to which a steep LF
   is most sensitive.
 - Correlated noise and background: the injections include the drizzle-correlated noise and the background residuals
@@ -22,7 +22,7 @@ The injections of `abckron run` give, for any assumed population of sizes and ma
   magnitude and of the local depth at the injected position. The local depth factor is the median noise of the error
   image within 10 pixels divided by its median over the image (1: median depth; 2: twice the noise); the tables and
   figures also give it as the 5-sigma point-source depth in the 0.20" aperture, m5 = m5(1) - 2.5 log10(factor), with
-  m5(1) from the noise model (28.97 AB for the PRIMER-UDS section, 29.26 AB for MINERVA UDS LW);
+  m5(1) from the noise model (28.88 AB for the PRIMER-UDS section, 29.26 AB for MINERVA UDS LW);
 - the magnitude transfer P(m_obs | m_true): the median and 16-84% range of m_obs - m_true of those sources, for
   SExtractor Kron and for ABC-Kron, per bin of true magnitude, and of m_true - m_obs per bin of observed magnitude;
 - the observed magnitude distribution of a model luminosity function, by reweighting the injections
@@ -105,7 +105,7 @@ python ../completeness/uv_lf_highz.py primer-uds --out uv_lf_z10
 ```
 
 With its illustrative parameters (z = 10, r_e = 0.3 kpc at M_UV = -20, beta = 0.25, Schechter M* = -21, alpha = -2)
-the median r_e at 27 mag is 0.080", m* = 26.52 AB, and the PRIMER-UDS section is 90% complete at 27.5 and 50% at
+the median r_e at 27 mag is 0.080", m* = 26.52 AB, and the PRIMER-UDS section is 90% complete at 27.6 and 50% at
 28.7 AB (S/N >= 5).
 
 ## Using the outputs for a UV luminosity function
@@ -144,8 +144,8 @@ the median r_e at 27 mag is 0.080", m* = 26.52 AB, and the PRIMER-UDS section is
 
    *Closure test: 200 mock catalogs of about 400 sources, drawn from the validation injections under a Schechter LF
    (m* = 26.5, alpha = -2.0, lines), fitted in observed magnitude with the transfer matrix of the calibration
-   injections (blue): median m* 26.52 (scatter 0.45), alpha -2.00 (0.16). The same fits with the completeness alone,
-   ignoring the magnitude scatter (red), give m* 27.47 and alpha -1.07.*
+   injections (blue): median m* 26.63 (scatter 0.42), alpha -1.92 (0.16). The same fits with the completeness alone,
+   ignoring the magnitude scatter (red), give m* 27.51 and alpha -1.03.*
 
 2. Quantities binned in observed magnitude (`transfer.ecsv` rows with `binned_in = observed`, V_eff-style
    corrections) depend on the LF: give it with `--lf`.
@@ -156,15 +156,15 @@ the median r_e at 27 mag is 0.080", m* = 26.52 AB, and the PRIMER-UDS section is
 
 ## Example: UV luminosity functions at z ~ 6, 7 and 8 of the PRIMER-UDS section
 
-Two estimates of the UV LFs of the 6.3 arcmin^2 section, in the redshift bins 5.5-6.5, 6.5-7.5 and 7.5-8.5:
+Two estimates of the UV LFs of the 12.9 arcmin^2 section, in the redshift bins 5.5-6.5, 6.5-7.5 and 7.5-8.5:
 a short cut that corrects for detection only (`uv_lf_photoz.py`), and the full forward model of the photo-z
 selection (`uv_lf_selection.py`).
 
 Common to both:
 
-- Sample: abckron detections on the LW stack (F277W+F356W+F444W) with S/N >= 5 in the color aperture (4,574),
-  matched within 0.12" to the DJA PRIMER-UDS v7.2 catalog (3,940 with a redshift). The catalog fraction f (0.90 at
-  m_LW = 27.6, 0.84 at 28.1, 0.67 at 28.6, 0.44 at 28.9) enters the completeness.
+- Sample: abckron detections on the LW stack (F277W+F356W+F444W) with S/N >= 5 in the color aperture (10,058),
+  matched within 0.12" to the DJA PRIMER-UDS v7.2 catalog (8,478 with a redshift). The catalog fraction f (0.88 at
+  m_LW = 27.6, 0.77 at 28.1, 0.63 at 28.6, 0.52 at 28.9) enters the completeness.
 - UV magnitude: M_UV = m_LW - color - DM(z) + 2.5 log10(1 + z), with the ABC-Kron LW total and the sample's median
   m_LW - m_UV at m_LW < 28 (UV from F115W at z ~ 6, F150W at z ~ 7 and 8). Flat LCDM, H0 = 70, Omega_m = 0.3.
 - Completeness and magnitude scatter: the validation injections, weighted to a size prior (r_e = 0.5 kpc at
@@ -194,25 +194,25 @@ bin has outside the bin is not added back, and the tails of galaxies outside the
 p(z) the two cancel on average and the sum estimates the true number; without a prior the p(z) are not calibrated.
 Galaxies with z_phot < z_lo - 1 are rejected (their P is set to 0), because many faint lower-redshift galaxies have
 a small p(z) tail into the bin. M*, alpha and phi* are free; the fit and the counts below use the observed LW bins
-brighter than the limit (m_LW = 28.55, 28.40, 28.30). The expected counts include no photo-z selection, unlike those
+brighter than the limit (m_LW = 28.53, 28.29, 28.31). The expected counts include no photo-z selection, unlike those
 of section 2.
 
 | | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
 | M_UV limit (50% detection completeness) | -18.0 | -18.5 | -19.0 |
-| summed P(z) | 57.9 | 32.1 | 10.0 |
-| expected: Bouwens+21 x detection completeness x catalog fraction (no photo-z selection) | 66.0 | 19.1 | 4.5 |
-| alpha | -1.59 [-2.02, -1.17] | -1.91 [-2.33, -1.33] | -2.56 [-3.04, -1.95] |
-| M*, log phi* (Mpc^-3) | -20.70, -3.00 | -20.85, -3.22 | -20.87, -3.88 |
+| summed P(z) | 128.9 | 69.9 | 25.8 |
+| expected: Bouwens+21 x detection completeness x catalog fraction (no photo-z selection) | 133.4 | 42.8 | 8.7 |
+| alpha | -1.58 [-1.86, -1.28] | -1.67 [-2.10, -1.11] | -2.64 [-3.09, -2.14] |
+| M*, log phi* (Mpc^-3) | -20.68, -2.94 | -20.64, -3.00 | -20.76, -3.71 |
 | Bouwens+21: alpha, M*, log phi* | -1.93, -20.93, -3.29 | -2.06, -21.15, -3.72 | -2.23, -20.93, -4.05 |
 
 Caveats:
 
 - The photo-z completeness and the contamination are not modeled: the summed P(z) includes the p(z) tails of
   lower-redshift galaxies and misses the probability of high-z galaxies outside the bin.
-- Above the 50% limit the choice of total and the magnitude scatter change alpha by less than 0.2 at z ~ 6 and 7
-  (SExtractor Kron totals with their own transfer: +0.19, +0.14; completeness alone, no scatter: +0.05, -0.13) and
-  by up to 0.4 at z ~ 8; the calibration instead of the validation injections changes it by at most 0.04
+- Above the 50% limit the choice of total and the magnitude scatter change alpha by at most 0.15 at z ~ 6 and 7
+  (SExtractor Kron totals with their own transfer: +0.15, -0.03; completeness alone, no scatter: +0.04, -0.08) and
+  by up to 0.25 at z ~ 8; the calibration instead of the validation injections changes it by at most 0.1
   (`--diagnostics`).
 
 ### 2. Full forward model and photo-z selection

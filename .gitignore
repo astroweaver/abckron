@@ -32,3 +32,5 @@ examples/*/*.log
 
 examples/primer_uds/primer-uds/
 examples/primer_uds/uv_lf*/
+examples/primer_uds/primer-uds-4k/
+examples/primer_uds/data/cutouts_4k/

@@ -1,20 +1,20 @@
 {
  "p_boost_075mag_at_28": {
-  "sextractor_kron": 0.2034237622879531,
-  "abc_kron": 0.0482093852433922
+  "sextractor_kron": 0.20420586338095248,
+  "abc_kron": 0.05230473964747512
  },
  "closure": {
   "forward": {
-   "m_star_median": 26.51846710893583,
-   "m_star_sd": 0.4476012712168667,
-   "alpha_median": -1.9961957714593153,
-   "alpha_sd": 0.15919205270654135
+   "m_star_median": 26.626621719926334,
+   "m_star_sd": 0.4196164270758633,
+   "alpha_median": -1.918201399007193,
+   "alpha_sd": 0.163312161437711
   },
   "completeness_only": {
-   "m_star_median": 27.470448593318505,
-   "m_star_sd": 0.2966791647768139,
-   "alpha_median": -1.0697603071954513,
-   "alpha_sd": 0.21770772877564382
+   "m_star_median": 27.51295394967019,
+   "m_star_sd": 0.28228862716460934,
+   "alpha_median": -1.033118840797068,
+   "alpha_sd": 0.20795676297036741
   }
  },
  "truth": {

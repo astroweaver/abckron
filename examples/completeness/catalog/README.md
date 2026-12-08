@@ -1,7 +1,8 @@
 # DJA PRIMER-UDS catalog, cut to the example section
 
-`dja_primer_uds_section_z.fits`: the 4,723 sources of the DAWN JWST Archive (DJA) PRIMER-UDS catalog that fall in the
-4096 x 4096 pixel section of `examples/primer_uds` (origin (11904, 4736) of the primer-uds-grizli-v7.0 mosaics).
+`dja_primer_uds_section_z.fits`: the 10,219 sources of the DAWN JWST Archive (DJA) PRIMER-UDS catalog that fall in
+the 6144 x 6144 pixel section of `examples/primer_uds` (origin (10880, 3712) of the primer-uds-grizli-v7.0 mosaics;
+the north half of the DJA catalog has no sources there). Written by `make_section_catalog.py`, then `add_pz_cdf.py`.
 
 - Source: `primer-uds-south-grizli-v7.2-fix_phot_apcorr.fits` (photometry) and
   `primer-uds-south-grizli-v7.2-fix.photoz.tar.gz` (`...eazypy.zout.fits`, EAZY redshifts), from

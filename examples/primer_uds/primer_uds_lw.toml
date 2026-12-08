@@ -1,4 +1,4 @@
-# ABC-Kron worked example: a 4096 x 4096 pixel (164") section of the DJA PRIMER-UDS v7.0 NIRCam LW mosaics
+# ABC-Kron worked example: a 6144 x 6144 pixel (246") section of the DJA PRIMER-UDS v7.0 NIRCam LW mosaics
 # (F277W+F356W+F444W detection, F444W-matched Kron image), without a release catalog. README.md in this
 # directory gives the commands: get_dja_cutout.py, abckron prepare, abckron run.
 [field]
@@ -124,7 +124,7 @@ sparse_reach = 1.0
 [inject]
 stamp_half_pix = 160                  # 321 x 321 px stamps (12.84 arcsec)
 edge_margin_pix = 170
-block_pix = 1000                      # 16 sky blocks on the 4096 px section (bootstrap unit of validate)
+block_pix = 1500                      # 16 sky blocks on the 6144 px section (bootstrap unit of validate)
 match_radius_pix = 3.0
 absorbed_flux_share = 0.5
 
@@ -138,7 +138,7 @@ faint_frac = 0.6
 snr_aperture_idx = 0
 
 [inject.R]                            # realistic proposal; the magnitude range is depth-specific
-mag = [21.0, 31.2]                    # 5-sigma point-source depth of the section (28.98) + 2.2 mag
+mag = [21.0, 31.1]                    # 5-sigma point-source depth of the section (28.88) + 2.2 mag
 count_slope = 0.25
 point_frac = 0.07
 re_pivot_mag = 27.0
