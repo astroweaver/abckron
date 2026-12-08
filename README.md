@@ -113,6 +113,13 @@ Kron), 0.19% and 1.59% (ABC-Kron).*
 ABC-Kron underestimates more often: 1.95% of its totals at S/N >= 7 are more than 2 times too low, against 0.33% for
 the SExtractor Kron total.
 
+![tot_cor of a real catalog against S/N, aperpy v1.2 and ABC-Kron](docs/images/totcor_minerva.png)
+
+*Figure 4. The correction on a real catalog: tot_cor (total / color-aperture flux) of the MINERVA UDS v1.2 LW SUPER
+catalog in a 5' x 5' region against the S/N in the color aperture, from aperpy v1.2 (left) and ABC-Kron (right,
+tot_cor_abc); gray: sources; lines: running median, 84th and 97.5th percentile. At S/N >= 5, 16.0% of the sources
+have tot_cor > 5 in the catalog and 3.4% with ABC-Kron.*
+
 ## Limitations
 
 **Large, faint galaxies.** Extended Sersic galaxies at true S/N 6-24 are recovered at 0.89, 0.81, 0.73, 0.62 and 0.40
@@ -120,12 +127,12 @@ of their true flux for true r_e = 0.14, 0.24, 0.39, 0.71 and 1.4" (SExtractor Kr
 
 <p align="center"><img src="docs/images/size_curve.png" width="480" alt="median estimated over true total against true half-light radius"></p>
 
-*Figure 4. Extended Sersic galaxies at true S/N 6-24, three fields: median ratio of estimated to true flux against
+*Figure 5. Extended Sersic galaxies at true S/N 6-24, three fields: median ratio of estimated to true flux against
 true half-light radius.*
 
 ![A large faint galaxy](docs/images/ex_large_1.png)
 
-*Figure 5. A galaxy with true r_e = 0.62" at true S/N 23 (MINERVA LW). Left: the Kron image with the injected galaxy,
+*Figure 6. A galaxy with true r_e = 0.62" at true S/N 23 (MINERVA LW). Left: the Kron image with the injected galaxy,
 the reference aperture of u, the Kron radius and 2 r_e. Middle: the true curve of growth, with u, the Kron total,
 the SExtractor Kron total and ABC-Kron as fractions of the true total. Right: c of the 100
 accepted injections (16th, 50th and 84th percentiles 0.8, 1.3 and 2.1), against the true c = 3.4.*
