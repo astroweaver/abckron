@@ -250,15 +250,16 @@ def run_all(cfg: Config, runs_root: str | Path, command: str, uses: dict[str, Pa
                 log.info("%s: skipped", name)
                 return None
             prev = done(name)
+            k = STEPS.index(name) + 1
             if prev is not None:
-                log.info("%s: done earlier (%s)", name, prev)
+                log.info("[%d/%d] %s: done earlier (%s)", k, len(STEPS), name, prev)
                 return prev
             ts = time.time()
-            log.info("%s: running", name)
+            log.info("[%d/%d] %s: running (run-all %.0f s so far)", k, len(STEPS), name, ts - t0)
             rd = run(name)
             out = Path(rd) / filename
             state.set(name, status="done", product=out, run_dir=rd, seconds=round(time.time() - ts, 1))
-            log.info("%s: %s (%.0f s)", name, out, time.time() - ts)
+            log.info("[%d/%d] %s: %s (%.0f s)", k, len(STEPS), name, out, time.time() - ts)
             return out
 
         step_cmd = {s: f"{command}  # run-all step {s}" for s in STEPS}

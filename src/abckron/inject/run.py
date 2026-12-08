@@ -59,6 +59,7 @@ from abckron.noise import NoiseModel, load_noise, local_depth_factor, noise_meta
 log = logging.getLogger(__name__)
 
 IMAGE_KEYS = ("detect_sci", "detect_err", "kron", "kron_err")
+PROGRESS_EVERY_S = 20.0          # injection progress is logged at most this often (and at the end)
 DESIGN_COLUMNS = ("trial", "set", "x", "y", "block", "split", "target_snr", "mag_total", "kind", "re_arcsec",
                   "n_sersic", "q", "pa")
 
@@ -325,6 +326,7 @@ def run_trials(design: Table, cfg: Config, noise: NoiseModel, workers: int = 1, 
             for r in design.iterrows()]
     pieces: list[Table] = []
     t0 = time.time()
+    last_log, n_run = 0.0, 0
     pool, ctx = None, None
     if workers > 1:
         pool = mp.get_context("spawn").Pool(workers, initializer=_worker_init,
@@ -355,7 +357,13 @@ def run_trials(design: Table, cfg: Config, noise: NoiseModel, workers: int = 1, 
                 tc.write(cpath)
                 tc.meta.clear()
             pieces.append(tc)
-            log.info("%d/%d trials done (%.0f s)", min(c0 + chunk, len(rows)), len(rows), time.time() - t0)
+            n_run += len(part)
+            n_done, elapsed = min(c0 + chunk, len(rows)), time.time() - t0
+            if elapsed - last_log >= PROGRESS_EVERY_S or n_done == len(rows):
+                rate = n_run / max(elapsed, 1e-9)
+                log.info("%d/%d trials done (%.0f%%), %.0f trials/s, %.0f s elapsed, about %.0f s left", n_done,
+                         len(rows), 100 * n_done / len(rows), rate, elapsed, (len(rows) - n_done) / max(rate, 1e-9))
+                last_log = elapsed
     finally:
         if pool is not None:
             pool.close()

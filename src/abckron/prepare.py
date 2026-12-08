@@ -172,6 +172,7 @@ def prepare(cfg: Config) -> Path:
     sep.set_sub_object_limit(4096)
     ref = p.bands[-1]
     bands: dict[str, dict[str, Any]] = {}
+    log.info("prepare: %d bands %s -> %s; reference band %s", len(p.bands), list(p.bands), out, ref)
     sci_ref, wht_ref, hdr = read_band(cfg, ref)
     header = WCS(hdr).celestial.to_header()
     sci_ref, bg = subtract_background(sci_ref, wht_ref, p.background_mesh_pix)
@@ -197,6 +198,7 @@ def prepare(cfg: Config) -> Path:
         bands[b] = info | {"psf_stars": n_used, "weight_median": float(np.median(wht[wht > 0])), "psf_ee_25pix": ee25}
         log.info("%s: PSF from %d stars, EE(25 px) %.3f; background p1/p99 %.4g / %.4g nJy", b, n_used, ee25,
                  info["background_p1"], info["background_p99"])
+    log.info("prepare: matching the bands to the %s PSF and stacking (%.0f s so far)", ref, time.time() - t0)
     target = psfs[ref]
     shape = sci_ref.shape
     num_n, den_n, num_m, den_m = (np.zeros(shape) for _ in range(4))
@@ -238,6 +240,7 @@ def prepare(cfg: Config) -> Path:
     matched_psf = sum(a * matched_psfs[b] for a, b in zip(wm, p.bands, strict=True)) / wm.sum()
     fits.PrimaryHDU((native_psf / native_psf.sum()).astype(np.float32)).writeto(out / im.psf_native)
     fits.PrimaryHDU((matched_psf / matched_psf.sum()).astype(np.float32)).writeto(out / im.psf_matched)
+    log.info("prepare: valid-pixel mask and segmentation map (%.0f s so far)", time.time() - t0)
     # valid pixels: binned median reference-band weight, so that weight dips at bright cores punch no holes
     bn = p.valid_bin_pix
     ny, nx = shape

@@ -7,11 +7,10 @@ injections are simulations from the source population of the field; eight measur
 summary statistics; the 100 injections nearest to a source in these measurements form the accepted sample, which a
 local-linear regression adjusts to the measurements of the source.
 
-Regressing the true flux on the measurements over a simulated population estimates the posterior median under that
-population, so that flux boosting by noise, light from neighbors and light missed in the outskirts of extended
-galaxies are calibrated on sources of known flux. In injection tests on three fields, the fraction of sources at
-S/N >= 7 whose total flux is more than 4 times too high drops from 5.12% for the SExtractor Kron total to 0.19%,
-and the fraction more than 2 times too high from 14.01% to 1.59%.
+Flux boosting by noise, light from neighbors and light missed in the outskirts of extended galaxies are thereby
+calibrated on sources of known flux. In injection tests on three fields, the fraction of sources at S/N >= 7 whose
+total flux is more than 4 times too high drops from 5.12% for the SExtractor Kron total to 0.19%, and the fraction
+more than 2 times too high from 14.01% to 1.59%.
 
 ## Method
 
@@ -39,9 +38,6 @@ extended source. c is estimated by ABC:
 | accept simulations close to the observed summaries | the 100 injections nearest to the source in the scaled measurements (Euclidean distance, not position on the sky) |
 | regression adjustment | a weighted linear regression of log c on the measurements within the 100 shifts each injection's log c to the measurements of the source |
 | posterior | T = u times the weighted median of the adjusted c; error = half their 16-84% range, with a 1% systematic error of u added in quadrature |
-
-The prior is the injected population, so the accuracy of the estimate depends on how well the injections represent
-the real sources (see Limitations).
 
 ### Eight example sources
 
@@ -114,14 +110,12 @@ NIRCam LW images that were not used to build ABC-Kron. Pooled over the three fie
 Kron), 0.19% and 1.59% (ABC-Kron).*
 
 ABC-Kron underestimates more often: 1.95% of its totals at S/N >= 7 are more than 2 times too low, against 0.33% for
-the SExtractor Kron total, which takes the larger of the Kron and aperture totals.
+the SExtractor Kron total.
 
 ## Limitations
 
 **Large, faint galaxies.** Extended Sersic galaxies at true S/N 6-24 are recovered at 0.89, 0.81, 0.73, 0.62 and 0.40
 of their true flux for true r_e = 0.14, 0.24, 0.39, 0.71 and 1.4" (SExtractor Kron: 1.06, 1.01, 0.93, 0.84, 0.74).
-Few injections with similar measurements are large galaxies of low surface brightness: most accepted injections are
-smaller sources, or sources whose high Kron / u is due to neighbor flux, and these have lower c.
 
 <p align="center"><img src="docs/images/size_curve.png" width="480" alt="median estimated over true total against true half-light radius"></p>
 
@@ -136,7 +130,7 @@ the SExtractor Kron total and ABC-Kron as fractions of the true total. Right: c 
 accepted injections (16th, 50th and 84th percentiles 0.8, 1.3 and 2.1), against the true c = 3.4.*
 
 **Below S/N 5.** The median total is unbiased, but 9.1% of the sources at S/N 3-5 (17.4% at S/N 0-3) are
-underestimated by more than a factor of 2: at these S/N, faint extended and compact sources cannot be distinguished.
+underestimated by more than a factor of 2.
 
 **Input images.** Image defects that the injections do not reproduce are not corrected. In the UNCOVER and GLIMPSE
 mosaics the background around each galaxy is over-subtracted, by about 10% of the flux between 2 and 4 R_K.
@@ -160,6 +154,19 @@ Dependencies: numpy, scipy, astropy, sep 1.4.x and matplotlib.
 
 ## Usage
 
+One command gives the totals of a field from its images and, if there is one, its catalog:
+
+```bash
+abckron run IMAGES_DIR --catalog SUPER_CATALOG.fits --out my-field     # --catalog is optional
+```
+
+`IMAGES_DIR` holds either one science and one weight image per band (file names that differ only in the band and in
+sci / wht, as DJA mosaics) or the prepared images of an aperpy run (`docs/inputs.md`). The run takes 20-30 minutes
+on eight cores and writes `my-field/totals.fits`, the configuration `my-field/<name>.toml`, and the model, validation
+and report under `my-field/runs/`.
+
+### Step by step
+
 The prepared images (detection and Kron images with their error maps, a valid-pixel mask and the PSFs;
 `docs/inputs.md`) come from one of two sources:
 
@@ -173,10 +180,8 @@ abckron prepare -c configs/my-field.toml   # only for per-band science and weigh
 abckron run-all -c configs/my-field.toml --local configs/my-field.local.toml --runs runs
 ```
 
-`run-all` builds the noise model, measures the field, runs two calibration and two validation sets of injections,
-calibrates and validates the model, and writes the totals and a diagnostic report; it takes 20-30 minutes on eight
-cores. Each step writes into a new versioned directory `runs/<step>/vNN/` (v01 for the first run), and
-`runs/run-all/vNN/README.md` lists the products of the run:
+Each step of `run-all` writes into a new versioned directory `runs/<step>/vNN/`; `runs/run-all/vNN/README.md` lists
+the products:
 
 | product | file |
 |---|---|
@@ -184,7 +189,7 @@ cores. Each step writes into a new versioned directory `runs/<step>/vNN/` (v01 f
 | totals of the field's detections | `runs/apply/vNN/totals.fits` |
 | diagnostic report | `runs/report/vNN/index.html` |
 
-The model applies to any table measured on the same images. From Python, for example inside a catalog pipeline:
+From Python:
 
 ```python
 import abckron
@@ -193,26 +198,29 @@ model = "runs/calibrate/v01/model.json"    # the model of the run-all above
 totals = abckron.catalog_totals("configs/my-field.toml", model, local="configs/my-field.local.toml")
 ```
 
-`catalog_totals` measures the prepared images and applies the model; for a table already measured with
-`abckron measure`, `abckron.load_model(model).apply(measured)` gives the same. With a release catalog, the column
-`cat_id` gives its row.
-
-The configuration is TOML because it is written and commented by hand; the model is JSON because the code writes
-it and it holds arrays (the noise model, the PSF growth curve and the injections of the lookup).
+`catalog_totals` measures the prepared images and applies the model; `abckron.load_model(model).apply(measured)`
+applies it to a table measured with `abckron measure`.
 
 `examples/primer_uds/` is a complete example on public data: it downloads a section of the DJA PRIMER-UDS
-mosaics, prepares the images with `abckron prepare` and runs the calibration.
+mosaics and runs `abckron run` on it (or the steps above).
 
 ## Output
 
+`totals.fits` (`runs/apply/vNN/`), one row per detection:
+
 | column | unit | meaning |
 |---|---|---|
-| `det_id`, `cat_id`, `x`, `y`, `selected` | | detection, row in the release catalog (-1 if unmatched), position, release selection |
-| `total`, `total_err` | nJy | total flux and its 1-sigma error |
-| `c_16`, `c_50`, `c_84` | | percentiles of c = total / u |
-| `u`, `su` | nJy | point-source total and its error |
-| `flag_lookup_sparse` | | the source lies outside the range well covered by the injections (about 1% of sources) |
-| `flag_depth` | | local noise level below 0.3 of the reference level (implausibly low error map) or undefined |
+| `det_id` | | detection number in the measured table |
+| `cat_id` | | row of the release catalog matched to the detection (-1: no match or no catalog) |
+| `x`, `y` | pixel | position in the prepared images (zero-based) |
+| `selected` | | in the release selection (`[catalog] select`); without a catalog, a finite local depth |
+| `total`, `total_err` | nJy | total flux u c_50, and its 1-sigma error: u times half the 16-84% range of c, with a 1% systematic error of u added in quadrature |
+| `c_16`, `c_50`, `c_84` | | weighted 16th, 50th and 84th percentiles of c = total / u over the 100 accepted injections, after the regression adjustment |
+| `u`, `su` | nJy | point-source total in the reference aperture and its 1-sigma error |
+| `flag_lookup_sparse` | | the source lies outside the range well covered by the injections (1-3% of the detections in the test fields) |
+| `flag_depth` | | local noise below 0.3 times the field value (a defective error map) or not finite |
+
+For an aperpy catalog, the total correction is tot_cor = `total` / color-aperture flux.
 
 ## Documentation
 

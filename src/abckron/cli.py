@@ -296,6 +296,7 @@ def parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_check_catalog)
 
     # parsers and handlers that live in their modules
+    from abckron.auto import add_run_parser
     from abckron.calibrate import add_calibrate_parser
     from abckron.inject.run import add_inject_parser
     from abckron.inject.templates import add_templates_parser
@@ -312,6 +313,7 @@ def parser() -> argparse.ArgumentParser:
     add_plot_parser(sub)
     add_report_parser(sub)
     add_pipeline_parsers(sub)
+    add_run_parser(sub)
     for p in sub.choices.values():          # -v also after the command (SUPPRESS: only set when given)
         p.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS, help="debug logging")
     return ap
