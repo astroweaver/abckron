@@ -244,7 +244,8 @@ Results:
 
 | | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
-| selected galaxies | 37 | 28 | 8 |
+| selected galaxies (including contaminants) | 37 | 28 | 8 |
+| selected galaxies expected from Bouwens+21 (Bouwens+21 x completeness, plus contaminants) | 29.9 | 17.3 | 3.5 |
 | contaminants | 4.3 | 4.3 | 1.6 |
 | photo-z completeness at M_UV = -20.25 / -19.25 / -18.25 | 0.84 / 0.56 / 0.19 | 0.88 / 0.62 / 0.15 | 0.67 / 0.23 / 0.00 |
 | alpha | -1.84 [-2.03, -1.66] | -2.16 [-2.37, -1.95] | -2.16, fixed |
