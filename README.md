@@ -2,10 +2,11 @@
 
 ABC-Kron: total fluxes for JWST catalogs that stay reliable for faint, crowded and extended sources.
 
-![ABC-Kron and aperpy v1.2: fraction of sources 4x and 2x too bright at S/N >= 7, per field](docs/images/rates.png)
+![ABC-Kron and SExtractor Kron: fraction of sources 4x and 2x too bright at S/N >= 7, per field](docs/images/rates.png)
 
 On realistic injections never used to build it (MINERVA LW, UNCOVER LW, GLIMPSE LW), 0.19% of sources at S/N >= 7
-come out 4x too bright and 1.6% 2x too bright, against 5.1% and 14.0% for aperpy v1.2.
+come out 4x too bright and 1.6% 2x too bright, against 5.1% and 14.0% for SExtractor Kron (the Kron flux with a PSF
+correction, as in aperpy v1.2).
 
 ## How it works
 
@@ -52,12 +53,12 @@ ABC-Kron's estimate and its 16-84% range; black: the true c; red: the Kron flux'
 <td align="center"><img src="docs/images/ex_C.png" width="190"><br><b>C. Faint extended galaxy</b></td>
 </tr>
 <tr>
-<td>S/N 35. True 91.9 nJy; aperpy 0.93x, Kron 0.93x, <b>ABC-Kron 0.94x</b>: all agree.</td>
-<td>S/N 21. True 37.2 nJy; aperpy 2.82x, Kron 2.21x, <b>ABC-Kron 0.88x</b>: the Kron ellipse takes in a bright
-neighbor's halo; injections with the same crowding signature put c at 1.2, not 3.0.</td>
-<td>S/N 11. True 9.6 nJy; aperpy 2.85x, Kron 2.69x, <b>ABC-Kron 1.15x</b>: a neighbor's wing lies inside the Kron
+<td>S/N 35. True 91.9 nJy; SExtractor Kron 0.93x, <b>ABC-Kron 0.94x</b>: all agree.</td>
+<td>S/N 21. True 37.2 nJy; SExtractor Kron 2.82x, <b>ABC-Kron 0.88x</b>: the Kron ellipse takes in a bright
+neighbor's halo; injections with the same crowding signature put c at 1.2, not the Kron value 3.0.</td>
+<td>S/N 11. True 9.6 nJy; SExtractor Kron 2.85x, <b>ABC-Kron 1.15x</b>: a neighbor's wing lies inside the Kron
 ellipse; ABC-Kron discounts it.</td>
-<td>S/N 6.5. True 28.1 nJy; aperpy 0.88x, Kron 0.88x, <b>ABC-Kron 0.87x</b>: isolated and faint; ABC-Kron follows
+<td>S/N 6.5. True 28.1 nJy; SExtractor Kron 0.88x, <b>ABC-Kron 0.87x</b>: isolated and faint; ABC-Kron follows
 the Kron flux.</td>
 </tr>
 </table>
