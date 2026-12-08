@@ -1,0 +1,12 @@
+# Machine-local paths of a field, merged over the field config with --local (keep this file out of git).
+# Relative paths are relative to the main config file's directory. Fill in and pass to every command:
+#   abckron noise -c FIELD.toml --local FIELD.local.toml
+
+[images]
+dir = "/path/to/prepared"                      # prepared images of docs/inputs.md
+
+[catalog]
+path = "/path/to/RELEASE_SUPER_CATALOG.fits"   # release catalog ("" for none)
+
+[kernel]
+path = ""                                      # frozen kernel file, only with [kernel] mode = "frozen"

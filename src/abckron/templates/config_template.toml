@@ -1,0 +1,199 @@
+# abckron configuration for a new field, written by `abckron init`.
+#
+# Every key below is read; an unknown key or a value of the wrong type is an error. Units are part of
+# the key names (_pix, _arcsec, _njy, _dex). Relative paths are relative to this file's directory;
+# machine paths can go into a separate local TOML passed with --local (keep it out of git).
+#
+# Method: ABC-Kron v4.0 (default from 2026-12-08): the injection lookup. total = u x c, with log10 c the weighted
+# median of log10(true / u) over the 100 closure-weighted R injections nearest in measured features (magnitude, S/N,
+# Kron / u, concentration and continuous crowding measures), local-linear corrected ([lookup], docs/method.md).
+# The reference aperture keeps the D048 cap only below S/N 20. The v2.1.2 empirical-Bayes posterior stays
+# available with [method] estimator = "eb". The lookup needs large R injection sets ([pipeline] n_inject_R).
+# Fill in first: machine paths in NAME.local.toml ([images] dir, [catalog] path), the release's [detection]
+# and aperture settings, [photometry] ee_floors (abckron floors --catalog CAT), [inject] block_pix and
+# [inject.R] mag. Check with: abckron config THIS.toml --local NAME.local.toml --check
+# Then: abckron run-all -c THIS.toml --local NAME.local.toml (or the single commands, docs/recalibration.md).
+
+[field]
+name = "my-field"
+method_version = "v4.0"
+pixel_scale_arcsec = 0.04             # checked against the WCS of the prepared images
+zeropoint_ab = 31.4                   # AB zero point of the image unit (31.4 for nJy)
+
+[images]                              # prepared images (aperpy-style); file names relative to dir
+dir = "prepared"
+kron = "matched_optavg.fits"          # Kron image: PSF-matched inverse-variance average (nJy)
+kron_err = "matched_opterr.fits"      # its 1-sigma error image
+detect_sci = "optavg.fits"            # detection image (S/N = detect_sci / detect_err)
+detect_err = "opterr.fits"
+valid = "valid_pixels.fits"           # 1 on usable pixels
+psf_matched = "matched_psf.fits"      # PSF of the Kron image: growth curve
+psf_native = "native_effective_psf.fits"   # PSF of the detection image: injections
+segmap_noise = "segmap.fits"          # release segmentation: masks sources in the noise model
+
+[catalog]                             # release catalog: selection of the prior rows and the emulation check
+path = ""                             # empty: no catalog (selected = finite depth)
+select = "use_phot == 1"              # comparisons joined by "and"
+xy_offset = "wcs"                     # "wcs" (RA, Dec to pixels) or [x0, y0] of the cutout in the mosaic
+match_radius_pix = 2.0
+flux_unit_njy = 10.0                  # catalog flux unit (aperpy: 10 nJy)
+
+[photometry]                          # must equal the release's aperpy settings
+aperture_diameters_arcsec = [0.20, 0.32, 0.48, 0.70, 1.00, 1.40]
+ee_norm = "floors"                    # "floors": fit to ee_floors; or a number (MINERVA 0.95942)
+ee_floors = []                        # release 1/EE per aperture: abckron floors --catalog CAT (MINERVA v1.2 LW:
+                                      # [2.26511, 1.5579, 1.3577, 1.20445, 1.16421, 1.11401])
+kron_param = 6.0
+kron_fact = 2.5
+kron_min = 1.0
+
+[detection]                           # SEP settings of the release's aperpy detection
+thresh = 1.2                          # absolute threshold on the S/N image
+minarea = 3
+filter_fwhm_pix = 3.5                 # Gaussian filter kernel
+deblend_nthresh = 32
+deblend_cont = 1e-4
+clean = false
+pixstack = 5_000_000
+sub_object_limit = 4096
+tile_pix = 0                          # reserved: tiling is not implemented, must stay 0
+tile_margin_pix = 400                 # reserved: must stay 400
+
+[noise]                               # empty-aperture noise model of the Kron image
+radii_pix = [1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.5, 8.75, 10.0, 12.5, 15.0, 17.5, 20.0, 25.0, 30.0, 35.0, 40.0]
+n_apertures = 30000
+seed = 20261205
+edge_pix = 60                         # aperture centers at least this far from the image border
+mask_dilate_iter = 3                  # dilation of the source mask
+powerlaw_from_pix = 10.0              # sigma(r) beyond this radius from a power law
+depth_radius_pix = 10.0               # local depth factor: median error within this radius over err_ref
+err_ref_stride = 97                   # err_ref from every 97th valid pixel
+clip_nmad = 5.0
+
+[features]                            # contamination features (pixels at 0.04"/px)
+annulus_width_pix = 10.0              # zamp_iso annulus r_iso .. r_iso + 10
+min_radius_pix = 2.5                  # lower radius of the annuli and the own-segment dipole
+window_pix = 40.0                     # cutout half size of the segment features (d_seg cap)
+
+[method]
+nofill = true                         # Kron flux without masked-area fill
+kron_floor_pix = 2.5                  # D020 Kron floor; v3: 0.0
+max_aper_idx = 2                      # reference aperture capped at D048
+switch_max_snr = inf                  # Kron-free switch at every S/N (v2.1.2; v2.1.1: 20, only below u/su)
+crowd_rules = ["d_seg", "zeta_iso", "mfrac_iso2"]   # v3: ["d_seg"]
+crowd_d_seg_pix = 8.0
+crowd_zeta_iso_crit = 1.91
+crowd_mfrac_iso2_min = 0.05
+crowd_norm_radius_pix = 8.75          # zeta_iso in noise units of the D070 circle
+zeta_k_crit = "calibrate"             # 99th percentile of isolated G injections (MINERVA 1.8938)
+zeta_k_percentile = 99.0
+halo_crit = 0.5                       # halo guard: zown / u > halo_crit (v2.1.2; v2.1.1: 0.53)
+halo_cap_idx = 3                      # halo rows: aperture and prior area capped at D070
+halo_u = "use_aper"                   # u of the uncapped use_aper in zown / u
+f_sys = [0.01, 0.02]                  # fractional systematics of u and v; v3: [0.0, 0.0]
+depth_floor = 0.3                     # depth_eff = max(depth, 0.3) (B2)
+env_isolated_nn_rk = 2.0              # kernel env 0: nearest detection beyond this many Kron radii (v2.1.2; v2.1.1: 3)
+max_aper_snr = 20.0                   # v4: D048 cap only below this S/N in the uncapped use_aper (inf: always)
+ref_aper_iso_div = 0.0                # > 0: reference radius r_iso / this (Labbe et al. 2003), no D048 cap; 0: off
+ref_aper_iso_scope = "all"            # rows with the isophotal reference aperture: "all" or "crowded"
+estimator = "lookup"                  # v4: injection lookup ([lookup]); "eb": the v2 empirical-Bayes posterior
+
+[prior]
+mag_centers = "auto"                  # or { start = 19.0, stop = 31.5, step = 0.5 } (MINERVA)
+area_centers_log10pix = { start = 0.5, stop = 3.75, step = 0.25 }   # or "auto"
+kernel_mag = 0.4                      # Gaussian cell kernel (mag)
+kernel_area_dex = 0.15
+n_iter = 250
+tol_gap = 0.0                         # duality-gap stop; 0: always n_iter iterations
+area = "iso"                          # v3: "isodep" (A' = A_iso * depth_eff**beta)
+beta = 0.0                            # v3: "calibrate"
+halo_area_cap = "before_rescale"      # v3: "after_rescale"
+em_init = "mag_marginal"              # B7 (v2.1: "uniform")
+em_exclude_flat = true                # B7 (v2.1: false)
+start_floor = 1e-12                   # floor of the mag_marginal EM start (0: none, as the review's v3)
+beta_fit = { rule = "binned_slope", mag_range = [22.75, 26.75], snr_min = 5.0, depth_split = 0.8, n_depth_bins = 10 }
+
+[kernel]
+mode = "fit"                          # fitted on the field's G injections; "frozen" (with the tail test) or "gaussian"
+path = ""                             # a frozen kernel file (only with mode "frozen")
+size_edges_pix = [0.0, 8.0, 16.0]     # Kron-radius classes (pixels at 0.04"/px)
+n_comp = 3
+n_iter = 500
+min_n = 100
+max_sys_ratio = 0.5
+cells = { env0 = "mixture", env1 = "mixture", env2 = "mixture" }   # v3: env0 and env1 "gaussian_moments"
+
+[errors]
+inflation = "calibrate"               # f_err per class from R injections; "none" or four numbers
+                                      # (without R injections: MINERVA LW v2.1.1 [1.585, 1.721, 2.259, 1.559])
+
+[flags]                               # flag thresholds (no total depends on them)
+kron_masked_d_seg_pix = 2.5
+kron_masked_frac = 0.5
+depth_below = 0.3
+prior_sparse_n_eff = 5.0
+
+[lookup]                              # v4 estimator: log10(true / u) from the k nearest R injections
+features = ["m_u", "lsn", "lc", "zeta", "mfrac", "ldseg", "zown", "conc"]
+k = 100
+local_linear = true                   # remove the neighbors' first-order offset before the median
+sparse_reach = 1.0                    # flag_lookup_sparse beyond this x the training rows' 99% reach
+
+[inject]
+stamp_half_pix = 160                  # 321 x 321 px stamps; also the zown stamp of real sources
+edge_margin_pix = 170
+block_pix = 1500                      # sky blocks: bootstrap unit of validate; the image
+                                      # should hold at least 4 x 4 blocks (block_pix <= image side / 4)
+match_radius_pix = 3.0
+absorbed_flux_share = 0.5             # matching fix (v04)
+
+[inject.G]                            # profile grid in true S/N of the first aperture
+point_frac = 0.2
+re_arcsec = [0.02, 1.0]
+n_sersic = [1.0, 4.0]
+q = [0.3, 1.0]
+snr = [1.5, 20.0, 500.0]
+faint_frac = 0.6
+snr_aperture_idx = 0
+
+[inject.R]                            # realistic proposal
+mag = [21.0, 31.5]                    # upper limit: 5-sigma point-source depth + 2.2 mag (MINERVA 29.3 + 2.2)
+count_slope = 0.25
+point_frac = 0.07
+re_pivot_mag = 27.0
+re_at_pivot_arcsec = 0.15
+re_mag_slope = -0.1
+re_scatter_dex = 0.35
+re_clip_arcsec = [0.01, 2.0]
+n_sersic_weights = [0.55, 0.30, 0.15]
+n_sersic_ranges = [[0.8, 1.5], [1.5, 2.5], [2.5, 4.0]]
+q = [0.25, 1.0]
+
+[inject.T]                            # option: real-galaxy templates (abckron templates, then inject --design T)
+library = ""                          # library directory written by abckron templates; "" = none
+factors = [2.0, 4.0, 8.0]             # dimming factors
+size_slope = 0.25                     # shrink by factor**(-size_slope) at fixed flux (r ~ L**0.25); 0 = no resizing
+orientations = 8                      # 90-degree rotations and a flip
+snr_min = 20.0                        # library parents: S/N of u at least this
+env_max = 1                           # library parents: kernel environment class at most this
+r_kron_max_pix = 25.0
+truth_rk = 2.0                        # truth: F(r) / EE(r), r = max(truth_rk R_K, truth_min_pix)
+truth_min_pix = 6.0
+n_max_per_field = 3000
+
+[validate]
+snr_bins = [5.0, 7.0, 10.0, 20.0, 50.0, 100.0, 1e9]
+snr_thresholds = [5.0, 20.0]
+size_classes_arcsec = [0.1, 0.3]
+closure = "fit"                       # fit the R closure weights to this field's catalog
+closure_params = { alpha = 0.25, r27_arcsec = 0.13, sigma_dex = 0.25, f_point = 0.03 }
+closure_grid = { alpha = [0.15, 0.2, 0.25, 0.3, 0.35], r27_arcsec = [0.05, 0.07, 0.1, 0.13, 0.16, 0.2], sigma_dex = [0.15, 0.2, 0.25, 0.3], f_point = [0.03, 0.07, 0.15] }
+n_boot = 2000
+boot_seed = 7
+
+[pipeline]                            # abckron run-all
+n_inject_G = 12000
+n_inject_R = 96000                    # v4: the lookup trains on the calibration R set
+seeds_calibrate = [101, 102]          # G, R: zeta_k_crit, kernel test or fit, f_err
+seeds_validate = [201, 202]           # G, R: fresh sets for validate only
+workers = 8                           # injection processes (one thread each): stay within the machine's cores

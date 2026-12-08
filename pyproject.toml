@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abckron"
+version = "0.4.0"
+description = "ABC-Kron: JWST catalog total fluxes by approximate Bayesian computation on injections"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "astropy>=5.3",
+    "sep>=1.4,<1.5",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+plots = ["matplotlib>=3.7"]
+prepare = ["photutils>=1.9"]
+
+[project.scripts]
+abckron = "abckron.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+abckron = ["templates/*.toml", "templates/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not slow'"
+markers = [
+    "slow: long tests or tests that need the MINERVA working data (run with -m slow)",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"

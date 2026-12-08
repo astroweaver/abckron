@@ -1,0 +1,25 @@
+# run outputs and data products (never in git)
+runs/
+products/
+prepared/
+*.npz
+*.pkl
+local.toml
+configs/local*.toml
+!configs/local.example.toml
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.venv/
+scratch/
+bak/
+
+# test fixtures: MINERVA data, local only (tests that need them are skipped without them)
+tests/data/*
+!tests/data/README.md
