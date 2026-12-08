@@ -18,8 +18,8 @@ What the script does, and why:
 4. Forward-model fit (the recommended estimate): a Schechter function is mapped to observed LW magnitudes with the
    transfer matrix of ABC-Kron (completeness and scatter together, from the calibration injections) and fitted to the
    observed counts with a Poisson likelihood. A 6 arcmin^2 section holds about one galaxy brighter than M*, so the
-   bright end is anchored with the brightest literature bins (Bouwens+21, M_UV < BRIGHT_LIMIT): their chi^2 is added
-   to the likelihood, and M*, phi* and alpha are free. UV and LW magnitudes are taken equal (f_nu flat, beta = -2).
+   bright end is anchored with the brightest literature bin(s) (Bouwens+21; --anchor-bins, default the brightest, at
+   M_UV = -22.5 for z ~ 6): their chi^2 is added to the likelihood, and M*, phi* and alpha are free. UV and LW magnitudes are taken equal (f_nu flat, beta = -2).
 5. Comparison: Bouwens+21 and Bouwens+22 binned LFs and Schechter fits (literature/, copied from verified entries of
    the odyssey LF registry). Spectroscopic LFs are lower (incomplete) and are not shown.
 
@@ -60,7 +60,6 @@ SNR_CUT = 5.0
 R0_KPC, M0, BETA_L = 0.5, -20.0, 0.25              # size prior r_e = R0 (L / L(M0))**BETA_L (illustrative)
 LW = ("f277w", "f356w", "f444w")
 M_BINS = np.arange(-22.5, -17.49, 0.5)
-BRIGHT_LIMIT = -20.5                                # literature bins brighter than this anchor the bright end
 ANCHOR = "Bouwens+21"                               # Bouwens+22 includes the same data: one of them only
 REDSHIFT = {6: {"z_lo": 5.5, "z_hi": 6.5, "uv_band": "f115w"},
             7: {"z_lo": 6.5, "z_hi": 7.5, "uv_band": "f150w"}}
@@ -126,6 +125,8 @@ def main() -> None:
     ap.add_argument("--z", type=int, choices=sorted(REDSHIFT), default=6)
     ap.add_argument("--z-quality", action="store_true",
                     help="also require the 16th and 84th redshift percentiles within 0.5 of the bin edges")
+    ap.add_argument("--anchor-bins", type=int, default=1,
+                    help="number of the brightest Bouwens+21 bins added to the likelihood (default 1)")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -176,8 +177,9 @@ def main() -> None:
     counts, _ = np.histogram(sample["m_lw"], bins=o_edges)
     lit_b = Table.read(HERE / "literature" / f"uvlf_z{args.z}_bins.ecsv")
     lit_s = Table.read(HERE / "literature" / f"uvlf_z{args.z}_schechter.ecsv")
-    anchor = lit_b[(lit_b["reference"] == ANCHOR) & (lit_b["M_UV"] < BRIGHT_LIMIT) & ~lit_b["upper_limit"]
-                   & (lit_b["phi"] > 0)]
+    anchor = lit_b[(lit_b["reference"] == ANCHOR) & ~lit_b["upper_limit"] & (lit_b["phi"] > 0)]
+    anchor.sort("M_UV")
+    anchor = anchor[:args.anchor_bins]
     a_err = 0.5 * (anchor["phi_err_lo"] + anchor["phi_err_hi"])
 
     def expected(theta: np.ndarray) -> np.ndarray:
@@ -199,7 +201,7 @@ def main() -> None:
            "log_phi_star_68": [float(region[:, 0].min()), float(region[:, 0].max())],
            "M_star_68": [float(region[:, 1].min()), float(region[:, 1].max())],
            "alpha_68": [float(region[:, 2].min()), float(region[:, 2].max())],
-           "anchor": f"{ANCHOR} bins with M_UV < {BRIGHT_LIMIT} ({len(anchor)} bins)"}
+           "anchor": f"{ANCHOR}: the {len(anchor)} brightest bin(s), M_UV {', '.join(f'{m:.2f}' for m in anchor['M_UV'])}"}
 
     # 3. figure
     fig, (a, b) = plt.subplots(1, 2, figsize=(11.5, 4.6), gridspec_kw={"width_ratios": [1.35, 1]})
@@ -213,7 +215,7 @@ def main() -> None:
         a.plot(mm, schechter_mag(mm, r["log_phi_star"], r["M_star"], r["alpha"]), color=f"C{k + 2}", lw=0.8, ls=":",
                label=f"{r['reference']} Schechter")
     a.plot(anchor["M_UV"], anchor["phi"], "s", ms=7, mfc="none", mec="k", mew=1.2,
-           label=f"{ANCHOR} bins used to anchor the fit")
+           label=f"{ANCHOR} bin(s) used to anchor the fit")
     curves = np.array([schechter_mag(mm, *p) for p in region[rng.choice(len(region), min(300, len(region)), False)]])
     a.fill_between(mm, curves.min(0), curves.max(0), color="#1d2bd8", alpha=0.18, lw=0, label="fit, 68% region")
     a.plot(mm, schechter_mag(mm, *best.x), color="#1d2bd8", lw=1.8, label="this example: forward-model fit")
