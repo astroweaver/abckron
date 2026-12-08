@@ -2,9 +2,9 @@
 
 Completeness and flux errors of faint galaxies are usually measured by adding artificial sources to blank noise or
 to a few positions in the image. ABC-Kron's injections are placed everywhere in the real images and measured with the
-same detection and photometry as the catalog, so they also contain what the real images do to faint sources, which
-matters most for a steep luminosity function. On the PRIMER-UDS example, for compact sources (median r_e 0.08" at
-27 mag, as expected at z = 10):
+same detection and photometry as the catalog. They therefore include blending, boosting by neighbors and the
+correlated noise of the mosaic, to which the faint end of a steep luminosity function is most sensitive. On the
+PRIMER-UDS example, for compact sources (median r_e 0.08" at 27 mag, as expected at z = 10):
 
 - Blending: completeness reaches only about 95% for bright sources. The remaining 5% are merged with, or absorbed
   by, a neighbor. Simulations in blank noise give 100%.
@@ -28,7 +28,7 @@ The injections of `abckron run` give, for any assumed population of sizes and ma
 - the observed magnitude distribution of a model luminosity function, by reweighting the injections
   (`InjectionSample.observed_fraction`).
 
-## What the injections show
+## Completeness and magnitude transfer in the PRIMER-UDS section
 
 All figures: the PRIMER-UDS example section (`illustrate.py`), S/N >= 5 in the color aperture.
 
@@ -37,7 +37,8 @@ All figures: the PRIMER-UDS example section (`illustrate.py`), S/N >= 5 in the c
 *Completeness of the extended injections per true magnitude and true half-light radius (cells with at least 20
 injections), with the 50% and 90% contours; dashed: the field's fitted sizes; solid: the z = 10 relation of
 `uv_lf_highz.py`. Right: point sources. At fixed magnitude, larger galaxies have lower surface brightness and are
-lost first: the size relation assumed for a sample sets its completeness as much as the depth does.*
+incomplete at brighter magnitudes, so the size relation assumed for a sample sets its completeness as much as the
+depth does.*
 
 ![completeness curves](images/completeness_curves.png)
 
@@ -58,9 +59,10 @@ forward-modeled with completeness and scatter into observed magnitudes for both 
 
 ## Detection only
 
-The injections cover the detection and the total-flux measurement in the detection images. Color or photometric
-redshift selection is not included: dropout and photo-z completeness need injections in every band with model SEDs.
-Lensed fields (UNCOVER, GLIMPSE) need source-plane sizes and magnification maps, which are not modeled here.
+The completeness of `abckron.completeness` covers the detection and the total-flux measurement in the detection
+images. The photometric-redshift selection is modeled separately by `abckron.selection`, which gives the injected
+sources fluxes in every band ("The photo-z selection function" below). Lensed fields (UNCOVER, GLIMPSE) need
+source-plane sizes and magnification maps, which are not modeled here.
 
 ## Size and magnitude priors
 
@@ -257,8 +259,8 @@ z ~ 8 also Adams+24 (JWST) bins and its double power law.
 - At z ~ 7 and z ~ 8 the counts are 1.5 and 2.5 times the prediction. The remaining excess comes from galaxies whose
   p(z) peak lies within 1 of the bin, mostly the bin below.
 
-The low-z cut alone therefore reproduces neither the normalization nor the faint-end slope at every redshift. That
-needs the completeness and the contamination of the redshift selection, which the next section measures. One
+The low-z cut alone therefore reproduces neither the normalization nor the faint-end slope at every redshift. This
+requires the completeness and the contamination of the redshift selection, which the next section measures. One
 6 arcmin^2 field also has a cosmic variance of tens of percent.
 
 `--diagnostics` refits each redshift with variants of the model (alpha, 68% ranges in brackets):
@@ -351,9 +353,9 @@ Checks:
 
 - Fitter: on the Bouwens+21 bins alone it returns alpha -1.99, -2.04, -2.13 and M* -21.04, -21.30, -20.74
   (published -1.93, -2.06, -2.23 and -20.93, -21.15, -20.93).
-- Selection: z_phot in the bin without the P(z) cut fails. Its migration model misses the observed class counts by
-  up to 22% (z ~ 8), and Bouwens+21 plus contaminants differs from its counts at p = 0.05 (z ~ 6) and p < 0.01
-  (z ~ 7); at z ~ 6 its alpha is -1.44.
+- Selection: z_phot in the bin without the P(z) cut does not pass these checks. Its migration model misses the
+  observed class counts by up to 22% (z ~ 8), and Bouwens+21 plus contaminants differs from its counts at p = 0.05
+  (z ~ 6) and p < 0.01 (z ~ 7); at z ~ 6 its alpha is -1.44.
 - Noise: the catalog errors may underestimate the real noise. The p(z) of set B match those of the real DJA sources
   in the section at the same LW magnitude for k = 1.0-1.25: rms difference in the median (z84 - z16) / (1 + z50) of
   0.11 and 0.08, in the fraction with |z_phot - z50| > 0.5 of 0.05 and 0.07 (k = 1.5: 0.07 and 0.10). k sets the

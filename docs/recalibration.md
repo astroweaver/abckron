@@ -4,7 +4,7 @@ A model belongs to one field and one data reduction: the noise model, the inject
 the images, the depth and the source population. This page lists the steps, the commands and the checks at each
 step. Method: `docs/method.md`; images: `docs/inputs.md`; configuration keys: `docs/config.md`.
 
-## What is calibrated per field
+## Quantities calibrated per field
 
 | part | how |
 |---|---|
