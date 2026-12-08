@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2 (2026-12-08)
 
 - The calibrated model is written as `model.json` (previously `ebmodel.json`; older files still load).
 - `configs/` holds the MINERVA UDS LW configuration (`minerva_uds_lw.toml`) and the local-paths example; the
@@ -17,6 +17,9 @@
 - `examples/primer_uds/`: a worked example on public data. `get_dja_cutout.py` streams a 4096 x 4096 pixel section
   of the DJA PRIMER-UDS mosaics (about 4.3 GB read, 0.4 GB written), then `abckron prepare` and `abckron run-all`.
 - README: the eight example sources, the measurement definitions and the limitations of the method report.
+- `abckron run IMAGES [--catalog CAT] [--out DIR]`: totals for a field in one command (per-band or prepared
+  images; configuration written from the template, the image size, the depth and the catalog).
+- Progress: injections log percent done, rate and time left; run-all numbers its steps; prepare logs its stages.
 
 ## 0.4.1 (2026-12-08)
 
