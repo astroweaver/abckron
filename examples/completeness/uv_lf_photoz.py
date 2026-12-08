@@ -10,17 +10,18 @@ What the script does, and why:
 2. UV magnitudes. The total LW flux is ABC-Kron's. The UV flux is the flux in a band redward of the Lyman break (F115W
    at z ~ 6, rest ~1640 A; F150W at z ~ 7, rest ~1900 A) times its color with the LW stack in DJA's 0.5" apertures.
    M_UV = m_UV - DM(z) + 2.5 log10(1 + z), in the literature's cosmology (flat, H0 = 70, Omega_m = 0.3).
-3. Binned LF (the usual 1/V_eff estimate): phi = N / (V x C), with V the comoving volume of the redshift bin over the
-   valid area and C the completeness at the bin's apparent magnitude, from the injections weighted to a size prior.
-   It corrects for missed sources but not for magnitude scatter (Eddington bias). Bins with C < 0.5 are open symbols.
+3. Binned LF (a 1/V_eff estimate, not a stepwise maximum-likelihood LF): phi = N / (V x dM x C) per 0.5 mag bin of
+   observed M_UV, with N the galaxies in the bin, V the comoving volume of the redshift bin over the valid area, and
+   C the completeness of the injections (weighted to a size prior) at the apparent magnitude of the bin center at
+   the bin's central redshift. It corrects for missed sources but not for magnitude scatter (Eddington bias), which
+   only the forward model (4) removes. Bins with C < 0.5 are open symbols.
 4. Forward-model fit (the recommended estimate): a Schechter function is mapped to observed LW magnitudes with the
    transfer matrix of ABC-Kron (completeness and scatter together, from the calibration injections) and fitted to the
    observed counts with a Poisson likelihood. A 6 arcmin^2 section holds about one galaxy brighter than M*, so the
-   bright end is anchored with the brightest literature bin(s) (Bouwens+21; --anchor-bins, default the brightest, at
-   M_UV = -22.5 for z ~ 6). A bin with relative error sigma / phi counts as N = (phi / sigma)^2 galaxies in the
-   volume N / phi (per magnitude) and enters the likelihood as Poisson counts, which keeps its constraint in log
-   phi: the z ~ 6 bin (100% error, N = 1) lies 1.5 dex below phi at M* and fixes the exponential cutoff. M*, phi*
-   and alpha are free. UV and LW magnitudes are taken equal (f_nu flat, beta = -2).
+   bright end is anchored with the Bouwens+21 stepwise bins brighter than ANCHOR_BRIGHTER (--anchor-brighter; at
+   z ~ 6: M_UV = -22.52 and -22.02). A bin with relative error sigma / phi counts as N = (phi / sigma)^2 galaxies in
+   the volume N / phi (per magnitude) and enters the likelihood as Poisson counts, which keeps its constraint in log
+   phi: these bins lie 1.5 dex below phi at M* and fix the exponential cutoff. M*, phi* and alpha are free. UV and LW magnitudes are taken equal (f_nu flat, beta = -2).
 5. Comparison: Bouwens+21 and Bouwens+22 binned LFs and Schechter fits (literature/, copied from verified entries of
    the odyssey LF registry). Spectroscopic LFs are lower (incomplete) and are not shown.
 
@@ -62,6 +63,7 @@ R0_KPC, M0, BETA_L = 0.5, -20.0, 0.25              # size prior r_e = R0 (L / L(
 LW = ("f277w", "f356w", "f444w")
 M_BINS = np.arange(-22.5, -17.49, 0.5)
 ANCHOR = "Bouwens+21"                               # Bouwens+22 includes the same data: one of them only
+ANCHOR_BRIGHTER = -22.0                             # literature stepwise bins brighter than this anchor the bright end
 REDSHIFT = {6: {"z_lo": 5.5, "z_hi": 6.5, "uv_band": "f115w"},
             7: {"z_lo": 6.5, "z_hi": 7.5, "uv_band": "f150w"}}
 
@@ -127,8 +129,8 @@ def main() -> None:
     ap.add_argument("--z", type=int, choices=sorted(REDSHIFT), default=6)
     ap.add_argument("--z-quality", action="store_true",
                     help="also require the 16th and 84th redshift percentiles within 0.5 of the bin edges")
-    ap.add_argument("--anchor-bins", type=int, default=1,
-                    help="number of the brightest Bouwens+21 bins added to the likelihood (default 1)")
+    ap.add_argument("--anchor-brighter", type=float, default=ANCHOR_BRIGHTER,
+                    help=f"Bouwens+21 bins brighter than this M_UV are added to the likelihood (default {ANCHOR_BRIGHTER})")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -179,9 +181,8 @@ def main() -> None:
     counts, _ = np.histogram(sample["m_lw"], bins=o_edges)
     lit_b = Table.read(HERE / "literature" / f"uvlf_z{args.z}_bins.ecsv")
     lit_s = Table.read(HERE / "literature" / f"uvlf_z{args.z}_schechter.ecsv")
-    anchor = lit_b[(lit_b["reference"] == ANCHOR) & ~lit_b["upper_limit"] & (lit_b["phi"] > 0)]
-    anchor.sort("M_UV")
-    anchor = anchor[:args.anchor_bins]
+    anchor = lit_b[(lit_b["reference"] == ANCHOR) & ~lit_b["upper_limit"] & (lit_b["phi"] > 0)
+                   & (lit_b["M_UV"] < args.anchor_brighter)]
     a_n = (np.asarray(anchor["phi"]) / (0.5 * (np.asarray(anchor["phi_err_lo"]) + np.asarray(anchor["phi_err_hi"])))) ** 2
     a_vol = a_n / np.asarray(anchor["phi"])         # equivalent volume x magnitude of each anchor bin (Mpc^3 mag)
 
@@ -204,7 +205,8 @@ def main() -> None:
            "log_phi_star_68": [float(region[:, 0].min()), float(region[:, 0].max())],
            "M_star_68": [float(region[:, 1].min()), float(region[:, 1].max())],
            "alpha_68": [float(region[:, 2].min()), float(region[:, 2].max())],
-           "anchor": f"{ANCHOR}: the {len(anchor)} brightest bin(s), M_UV {', '.join(f'{m:.2f}' for m in anchor['M_UV'])}"}
+           "anchor": f"{ANCHOR} bins brighter than M_UV = {args.anchor_brighter:g}: "
+                     f"{', '.join(f'{m:.2f}' for m in anchor['M_UV'])}"}
 
     # 3. figure
     fig, (a, b) = plt.subplots(1, 2, figsize=(11.5, 4.6), gridspec_kw={"width_ratios": [1.35, 1]})
@@ -218,15 +220,15 @@ def main() -> None:
         a.plot(mm, schechter_mag(mm, r["log_phi_star"], r["M_star"], r["alpha"]), color=f"C{k + 2}", lw=0.8, ls=":",
                label=f"{r['reference']} Schechter")
     a.plot(anchor["M_UV"], anchor["phi"], "s", ms=7, mfc="none", mec="k", mew=1.2,
-           label=f"{ANCHOR} bin(s) used to anchor the fit")
+           label=f"{ANCHOR} bins used to anchor the fit (M_UV < {args.anchor_brighter:g})")
     curves = np.array([schechter_mag(mm, *p) for p in region[rng.choice(len(region), min(300, len(region)), False)]])
     a.fill_between(mm, curves.min(0), curves.max(0), color="#1d2bd8", alpha=0.18, lw=0, label="fit, 68% region")
     a.plot(mm, schechter_mag(mm, *best.x), color="#1d2bd8", lw=1.8, label="this example: forward-model fit")
     good, weak = (n > 0) & (c >= 0.5), (n > 0) & (c < 0.5)
     a.errorbar(mid[good], phi[good], yerr=[binned["phi_err_lo"][good], binned["phi_err_hi"][good]], fmt="o",
-               color="k", ms=5, label="this example: N / (V C), C >= 50%")
+               color="k", ms=5, label="this example: N / (V dM C) per observed M_UV bin, C >= 50%")
     a.errorbar(mid[weak], phi[weak], yerr=[binned["phi_err_lo"][weak], binned["phi_err_hi"][weak]], fmt="o",
-               color="k", mfc="white", ms=5, label="this example: N / (V C), C < 50%")
+               color="k", mfc="white", ms=5, label="this example: same, C < 50%")
     a.set_yscale("log")
     a.set_xlim(-23, -17.3)
     a.set_ylim(1e-6, 5e-2)
