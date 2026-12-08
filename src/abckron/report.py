@@ -435,7 +435,7 @@ def add_report_parser(sub: Any) -> None:
                                       "(new runs/report/vNN)")
     p.add_argument("-c", "--config", required=True, type=Path)
     p.add_argument("--local", type=Path, default=None, help="machine-local overrides (paths)")
-    p.add_argument("--model", required=True, type=Path, help="ebmodel.json")
+    p.add_argument("--model", required=True, type=Path, help="model.json")
     p.add_argument("--measured", required=True, type=Path, help="measured real table (abckron measure)")
     p.add_argument("--sets", type=Path, nargs="*", default=[],
                    help="validation injection tables for the performance section (not the lookup's own R set)")

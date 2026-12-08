@@ -287,7 +287,7 @@ def run_all(cfg: Config, runs_root: str | Path, command: str, uses: dict[str, Pa
             check_inputs(cfg, [noise, measured], g_cal, r_cal)
         model = product("calibrate",
                         lambda s: run_calibrate(cfg, noise, measured, g_cal, r_cal, runs_root, step_cmd[s]),
-                        "ebmodel.json")
+                        "model.json")
         val_sets = [p for p in (inj["inject_G_val"], inj["inject_R_val"]) if p is not None]
         if not val_sets and "validate" not in skips and "validate" not in uses:
             raise ValueError("validate needs at least one validation set (or --skip validate)")
@@ -321,7 +321,7 @@ def add_pipeline_parsers(sub: Any) -> None:
     """Register `abckron init` and `abckron run-all`."""
     p = sub.add_parser("init", help="write an annotated config template for a new field")
     p.add_argument("name", help="field name (also the file name, NAME.toml)")
-    p.add_argument("--out", type=Path, default=Path("."), help="directory for NAME.toml and the frozen kernel file")
+    p.add_argument("--out", type=Path, default=Path("."), help="directory for NAME.toml and NAME.local.toml")
     p.set_defaults(func=_cmd_init)
 
     p = sub.add_parser("run-all", help="noise, measure, inject, calibrate, validate and apply for a field "

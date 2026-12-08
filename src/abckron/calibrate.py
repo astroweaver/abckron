@@ -664,7 +664,7 @@ def run_calibrate(cfg: Config, noise_path: Path, real_path: Path, g_paths: list[
                   runs_root: str | Path, command: str, kernel_spec: str | None = None) -> Path:
     """`abckron calibrate` into a new `runs_root/calibrate/vNN`.
 
-    Writes ebmodel.json, calibration.json, error_kernel.json (the kernel before the K5m conversion),
+    Writes model.json, calibration.json, error_kernel.json (the kernel before the K5m conversion),
     kernel_residuals.fits (with G sets), config.resolved.toml, MANIFEST.json, README.md and calibrate.log.
     """
     from abckron.io import file_sha256, write_table
@@ -693,12 +693,12 @@ def run_calibrate(cfg: Config, noise_path: Path, real_path: Path, g_paths: list[
             prov["files"][key] |= {"design": t.meta.get("DESIGN"), "seed": t.meta.get("SEED")}
         cal = calibrate(cfg, noise, real, g_tabs, r_tabs, provenance=prov,
                         set_names=[Path(p).stem for p in r_paths])
-        out = {"model": cal.model.save(run_dir / "ebmodel.json")}
+        out = {"model": cal.model.save(run_dir / "model.json")}
         out["calibration"] = run_dir / "calibration.json"
         out["calibration"].write_text(json.dumps(cal.report, indent=1, default=float))
         out["kernel"] = run_dir / "error_kernel.json"
         out["kernel"].write_text(json.dumps(cal.kernel.to_dict() | {"source": cal.report["kernel"]["source"]}))
-        products = {"ebmodel.json": "the calibrated model (abckron apply --model)",
+        products = {"model.json": "the calibrated model (abckron apply --model)",
                     "calibration.json": "zeta_k_crit, kernel tail test, beta, prior summary, f_err, calibration pulls",
                     "error_kernel.json": "error kernel before the K5m conversion (usable as --kernel frozen:PATH)"}
         if cal.residuals is not None:
@@ -713,7 +713,7 @@ def run_calibrate(cfg: Config, noise_path: Path, real_path: Path, g_paths: list[
 
 def add_calibrate_parser(sub: Any) -> None:
     """Register `abckron calibrate` on the CLI's subparsers."""
-    p = sub.add_parser("calibrate", help="zeta_k_crit, kernel, beta, prior and f_err -> ebmodel.json "
+    p = sub.add_parser("calibrate", help="zeta_k_crit, kernel, beta, prior and f_err -> model.json "
                                          "(new runs/calibrate/vNN)")
     p.add_argument("-c", "--config", required=True, type=Path)
     p.add_argument("--local", type=Path, default=None, help="machine-local overrides (paths)")
@@ -733,5 +733,5 @@ def _cmd_calibrate(args: argparse.Namespace) -> int:
     from abckron.config import load_config
     run_dir = run_calibrate(load_config(args.config, args.local), args.noise, args.real, args.inject_g, args.inject_r,
                             args.runs, command_line(args), args.kernel)
-    log.info("model in %s", run_dir / "ebmodel.json")
+    log.info("model in %s", run_dir / "model.json")
     return 0

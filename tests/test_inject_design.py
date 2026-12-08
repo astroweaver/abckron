@@ -1,6 +1,7 @@
 """Injection designs G and R: determinism, distributions, sky blocks (B4) and the study designs."""
 from __future__ import annotations
 
+import dataclasses
 import os
 from pathlib import Path
 
@@ -102,3 +103,27 @@ def test_designs_equal_study(kind: str, seed: int) -> None:
         mine = "target_snr" if col == "target_snr020" else col
         a, b = np.asarray(t[mine]), np.asarray(ref[col])
         assert np.array_equal(a, b, equal_nan=a.dtype.kind == "f"), col
+
+
+def test_large_galaxy_component_keeps_the_weighted_population() -> None:
+    """[inject.R] large_frac oversamples large galaxies; closure weights with the same target restore the size
+    distribution of the plain design, and a zero fraction leaves the design unchanged."""
+    from abckron.config import ClosureParams, InjectConfig, RDesignConfig
+    from abckron.validate import closure_weights
+    valid = np.ones((3000, 3000), np.uint8)
+    base = InjectConfig(edge_margin_pix=170)
+    big = dataclasses.replace(base, R=dataclasses.replace(base.R, large_frac=0.3))
+    d0, d1 = make_design("R", 60000, 7, valid, base), make_design("R", 60000, 7, valid, big)
+    same = make_design("R", 60000, 7, valid, dataclasses.replace(base, R=dataclasses.replace(base.R, large_frac=0.0)))
+    assert all(np.array_equal(np.asarray(d0[c]), np.asarray(same[c]), equal_nan=np.asarray(d0[c]).dtype.kind == "f")
+               for c in d0.colnames)
+    r = base.R
+    target = ClosureParams(alpha=r.count_slope, r27_arcsec=r.re_at_pivot_arcsec * 10 ** (r.re_mag_slope * (27 - r.re_pivot_mag)),
+                           sigma_dex=r.re_scatter_dex, f_point=r.point_frac)
+    ext0, ext1 = np.asarray(d0["kind"]) == "sersic", np.asarray(d1["kind"]) == "sersic"
+    re0, re1 = np.asarray(d0["re_arcsec"], float), np.asarray(d1["re_arcsec"], float)
+    assert np.mean(re1[ext1] > 0.5) > 3 * np.mean(re0[ext0] > 0.5)
+    w1 = closure_weights(np.asarray(d1["mag_total"]), re1, ~ext1, target, big.R)
+    m = ext1 & (re1 > 0.012) & (re1 < 1.99)                      # away from the plain design's clip edges
+    frac_big = np.sum(w1[m] * (re1[m] > 0.5)) / np.sum(w1[m])
+    assert frac_big == pytest.approx(np.mean(re0[ext0 & (re0 > 0.012) & (re0 < 1.99)] > 0.5), rel=0.15)

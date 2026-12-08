@@ -218,7 +218,7 @@ def test_calibrate_cli_checks_inputs_first(tmp_path: Path) -> None:
     """Missing files or injections a "calibrate" value needs are reported before a run directory is made."""
     from abckron.cli import main
     noise, real = tmp_path / "n.json", tmp_path / "r.fits"
-    args = ["calibrate", "-c", str(ROOT / "configs" / "minerva_uds_lw_v3.toml"), "--noise", str(noise), "--real",
+    args = ["calibrate", "-c", str(ROOT / "tests" / "configs" / "minerva_uds_lw_v3.toml"), "--noise", str(noise), "--real",
             str(real), "--runs", str(tmp_path / "runs")]
     assert main(args) == 2                                   # files missing
     noise.write_text("{}")

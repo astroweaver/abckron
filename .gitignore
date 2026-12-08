@@ -6,6 +6,7 @@ prepared/
 *.pkl
 local.toml
 configs/local*.toml
+tests/configs/local*.toml
 !configs/local.example.toml
 
 # python

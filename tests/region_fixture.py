@@ -29,12 +29,12 @@ def region_overrides() -> dict[str, Any]:
 
 def region_config(config: str = "minerva_uds_lw_v21.toml", **section_updates: dict[str, Any]) -> Config:
     """MINERVA config of record pointed at the region; extra keyword sections update it further."""
-    data = tomllib.loads((ROOT / "configs" / config).read_text())
+    data = tomllib.loads((ROOT / "tests" / "configs" / config).read_text())
     for section, values in {**region_overrides()}.items():
         data[section].update(values)
     for section, values in section_updates.items():
         data[section].update(values)
-    return config_from_dict(data, base_dir=ROOT / "configs")
+    return config_from_dict(data, base_dir=ROOT / "tests" / "configs")
 
 
 def toml_lines(d: dict[str, Any]) -> str:

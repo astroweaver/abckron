@@ -7,7 +7,7 @@ never reused, never overwritten) with its products and four records:
 |---|---|
 | `MANIFEST.json` | command line, UTC date, config SHA-256 (method settings, without machine paths), the config file's directory and the machine paths (`config_paths`), path, size and SHA-256 of every input and output, software versions (python, platform, numpy, scipy, astropy, sep, abckron and its git commit and dirty state), and the step's parameters (seeds, counts, seconds) |
 | `config.resolved.toml` | the full configuration with defaults filled; `abckron config` of it gives the same hash |
-| `README.md` | stub with date, command, field and products, and a section to fill in (purpose, changes from the previous version) |
+| `README.md` | date, command, field and products, and a section for notes |
 | `<stage>.log` | the INFO log of the run |
 
 `--runs` sets the root (default `runs/` in the working directory). Keep run directories out of git
@@ -34,9 +34,9 @@ One row per detection on the detection image. Fluxes in the image unit (nJy), ge
 | `depth` | median Kron-image error within `depth_radius_pix` over `err_ref` of the noise model |
 | `nn_dist_pix` | distance to the nearest other detection |
 | `zeta_px`, `zeta_n` | one-sided light per pixel in the annulus R_K..2 R_K outside all segments, and its pixel count |
-| `d_seg`, `zown` (v3); also `mfrac_iso2`, `zamp_iso` (v2.1) | contamination features: distance to another segment (capped at `window_pix`), own-segment dipole, masked fraction of the 2 r_iso circle, one-sided light around the isophote |
+| `d_seg`, `zown`; `mfrac_iso2`, `zamp_iso` when the crowding rules use them | distance to the nearest other segment (capped at `window_pix`), own-segment dipole, masked fraction of the 2 r_iso circle, one-sided light around the isophote |
 | `cat_id`, `cat_<select columns>`, `cat_match_dist` | release-catalog match (-1 and NaN without a match) |
-| `selected` | matched, passes `[catalog] select`, finite depth: the rows the prior is fitted on |
+| `selected` | matched, passes `[catalog] select`, finite depth: the sources used for the prior and the closure weights |
 
 `--save-segmap` also writes `segmap.fits`. Table metadata: `ERR_REF` and `NOISESHA` (the noise model's
 err_ref and the SHA-256 of its content: `depth` is in units of that err_ref, so the table is valid only with
@@ -59,7 +59,7 @@ x + offset, y + offset with `--offset-pix`), `fauto_ratio_centroid`, `kron_facto
 full configuration with paths and of the noise model, and is reused only if all three agree; a finished run
 directory, one with a MANIFEST, is never resumed). The table metadata carry `DESIGN`, `SEED`, the block layout
 and the design parameters, and `ERR_REF`, `NOISESHA`, `MEASSHA` as the measured table. The table holds the design (`trial`, `set`, `x`, `y`, `block`,
-`split` TRAIN or TEST (the study's checkerboard of sky blocks; not read by the package), `target_snr`, `mag_total`, `kind`, `re_arcsec`, `n_sersic`, `q`, `pa`), the truth
+`split` (a checkerboard of sky blocks, TRAIN or TEST, for external cross-validation; not read by the package), `target_snr`, `mag_total`, `kind`, `re_arcsec`, `n_sersic`, `q`, `pa`), the truth
 (`true_total_njy`, `true_depth`, `true_snr`, `true_frac_dXXX`), the true-position fluxes of the noiseless
 model and of the noisy image (`model_true_f_dXXX`, `noisy_true_f_dXXX`), the detection and matching columns
 (`detected`, `preexisting`, `pre_dist`, `pre_flux`, `absorbed_match`), every measured column of the real
@@ -72,16 +72,16 @@ and has a finite depth (`inject.run.scored_mask`).
 
 | file | content |
 |---|---|
-| `ebmodel.json` | the model: everything `apply` needs (below) |
+| `model.json` | the model: everything `apply` needs (below) |
 | `calibration.json` | `rules` (constants of the calibration rules), `growth_norm`, `zeta_k_crit` (value, percentile, number of isolated injections, `sparse` below 1,000, percentiles; a diagnostic when the config fixes the value), `zeta_k_crit_used`, `kernel` (mode, source, cell forms, mixture moments, tail test with per-cell observed and predicted P(w > 3) and P(w > 10), binomial sigma, z, the number of tested cells and the verdict keep, refit or untested; for a fit `fit_cells` with n, widened and sparse per cell), `beta` (rule, value, `beta_err`, `lgdep_span_dex`, `narrow_depth_range`, per-bin table), `prior` (rows, Kron-used rows, grid, cells with Kron-used n_eff below 5 and 20, and `fit`: iterations, tol_gap, start_floor, the final duality gap's median and maximum and the cells above 1e-3), `f_err` (classes, values, counts, fallback classes, R sets), `pulls_calibration_R` (coverage with f_err on the calibration R sets) |
-| `error_kernel.json` | the kernel before the K5m conversion, in abckron format with its source; usable as `--kernel frozen:PATH` for another field |
+| `error_kernel.json` | the error kernel before cells are converted to `gaussian_moments`, with its source; usable as `--kernel frozen:PATH` for another field |
 | `kernel_residuals.fits` | with G sets: `trial`, `block`, `kind`, `re_arcsec`, `w`, `snr_u`, `env`, `r_kron`, `size`, `zeta`, `sys_ratio`, `ok` (rows used by the fit and the tail test) |
 
 ### The model file (format `ebkron.EBModel/2`, `ebkron.EBModel/3` with the lookup)
 
 One JSON with `format`, `constants` (method constants; must equal the code's on load), `config` (resolved)
 and `config_sha256` (checked on load), `zeta_k_crit`, `beta`, `f_err` (four classes), `growth` (r, EE, norm,
-PSF SHA-256), `noise` (the noise model), `kernel` (as used: K5m cells converted), `prior` (c grid, centers,
+PSF SHA-256), `noise` (the noise model), `kernel` (as used, with `gaussian_moments` cells converted), `prior` (c grid, centers,
 g, cell widths, n_eff and Kron-used n_eff) and `provenance` (code versions, date, command, input files with
 SHA-256, design and seed of the injection sets, and under `calibration` the calibrated values with
 `zeta_n_isolated`, `kernel_tail_test` (verdict, cells tested, max |z|), `kernel_sparse_cells` (fit),
@@ -108,17 +108,17 @@ present (`abckron apply --keep a,b` chooses the columns, `--keep ''` none). `abc
 writes `T.fits.manifest.json` (command, date, path and SHA-256 of model, catalog and output, software
 versions, flag counts).
 
-v4.0 (estimator "lookup", the default) writes only these columns:
+ABC-Kron (estimator "lookup", the default) writes these columns:
 
 | column | unit | meaning |
 |---|---|---|
 | `total`, `total_err` | nJy | u x c_50, and u x half the 16-84% range of c with F_SYS on u in quadrature |
-| `c_16`, `c_50`, `c_84` | | weighted percentiles of c = true / u over the 100 nearest R injections (local-linear corrected) |
+| `c_16`, `c_50`, `c_84` | | weighted percentiles of c = total / u from the 100 nearest R injections, after the regression adjustment |
 | `u`, `su` | nJy | point-source total in the reference aperture and its noise |
-| `flag_lookup_sparse` | | the 100th neighbor lies beyond the training rows' 99th-percentile reach (about 1% of rows) |
-| `flag_depth` | | depth < 0.3 or not finite (input check) |
+| `flag_lookup_sparse` | | the 100th neighbor lies farther than the 99th percentile of the same distance among the injections (about 1% of sources) |
+| `flag_depth` | | depth < 0.3 or not finite (an implausibly small or missing error map) |
 
-With `[method] estimator = "eb"` (v2.1-v2.1.2):
+EB-Kron (`[method] estimator = "eb"`) writes:
 
 | column | unit | meaning |
 |---|---|---|
@@ -133,14 +133,13 @@ With `[method] estimator = "eb"` (v2.1-v2.1.2):
 | `flag_halo`, `zown_u` | | halo guard and its ratio zown / u |
 | `flag_kron_masked` | | d_seg < 2.5 px or Kron masked fraction >= 0.5 |
 | `flag_depth` | | depth < 0.3 or not finite |
-| `prior_n_eff`, `flag_prior_sparse` | | Kron-used n_eff of the prior, interpolated bilinearly in (m_u, lg A) between the four surrounding cells (continuous); `flag_prior_sparse` where it is below 5 (with the nearest cell's n_eff instead, the flag would differ for 3 of 20,703 MINERVA rows) |
+| `prior_n_eff`, `flag_prior_sparse` | | effective number of real sources with a Kron measurement behind the prior, interpolated bilinearly in (m_u, lg A) between the four surrounding cells; `flag_prior_sparse` where it is below 5 |
 
 Table metadata: `ABCKRON` (package version), `MODELSHA`, `CFGSHA`, `METHOD`, `FIELD`, `CATALOG`, `CATSHA`.
 Totals of a row do not depend on the other rows (chunked evaluation gives identical numbers).
 
-A row with a non-finite input gets NaN in `total`, `total_err`, `c_mean` and the c quantiles (not the lowest
-grid value). A non-finite `depth` does so only without a depth floor (v2.1); with `[method] depth_floor` > 0
-(v2.1.1, v3) it takes the floor, as the review's v3 implementation, and keeps a finite total with
+A row with a non-finite input gets NaN in `total`, `total_err` and the c columns. A non-finite `depth` does so
+only without a depth floor; with `[method] depth_floor` > 0 it takes the floor and the row keeps a finite total with
 `flag_depth` set.
 
 ## report: `runs/report/vNN/index.html` (and next to every `apply` output)
@@ -151,7 +150,7 @@ validation set), and `abckron report -c CFG --model M --measured T [--sets S ...
 (`index.html`) with PNG figures:
 
 - tot_cor = total / color-aperture flux against the color-aperture S/N on the real catalog, for ABC-Kron and for the
-  aperpy v1.2 rule on the same measurements, with the percentage of sources with tot_cor > 5 (> 10) per S/N bin
+  SExtractor Kron total (the aperpy v1.2 rule) on the same measurements, with the percentage of sources with tot_cor > 5 (> 10) per S/N bin
   (5-7, 7-10, 10-20, >= 20);
 - with injection sets: the percentages of injections whose total is more than 4x or 2x too bright, or 2x too faint,
   at catalog S/N >= 7 and >= 20 and per S/N bin, with the median estimated / true flux of compact and extended

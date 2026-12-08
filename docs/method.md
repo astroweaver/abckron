@@ -1,85 +1,88 @@
-# B-Kron: the method
+# ABC-Kron: method
 
-B-Kron gives the total flux of every source in a JWST catalog from realistic injections into the same images. It
-is reliable for faint, crowded and extended sources, where a Kron aperture alone is not.
+ABC-Kron estimates the total flux of each source in a JWST imaging catalog by approximate Bayesian computation
+(ABC) on source injections into the same images.
 
-## How a total is made
+## Measurements
 
-1. **Point-source total u.** The flux in a small reference aperture divided by the PSF's encircled energy there:
-   u = F_A / EE(r_A). The aperture is the largest catalog aperture inside the source's isophote, capped at 0.48"
-   diameter for sources below S/N 20 (so faint sources avoid their neighbors).
-2. **Features.** Eight measured quantities describe the source:
+The total flux is written as T = c u, where u is the point-source total and c = T / u.
 
-   | feature | meaning |
-   |---|---|
-   | m_u, lsn | magnitude and log10 S/N of u |
-   | lc | log10 (Kron total / u): how much light lies outside the small aperture (size, and neighbor light) |
-   | conc | log10 (flux in 0.20" / flux in 0.48"): core concentration, separates point sources |
-   | zeta | one-sided light in the annulus R_K..2 R_K outside all segments (a neighbor on one side) |
-   | mfrac | fraction of the Kron aperture masked by other segments |
-   | ldseg | log10 distance to the nearest other segment |
-   | zown | own-segment dipole over u (light the segment absorbed from one side) |
+- u = F_A / EE(r_A): the flux in a circular reference aperture divided by the encircled energy of the PSF at its
+  radius. The reference aperture is the largest catalog aperture inside the source's isophote; for sources with
+  S/N < 20 in that aperture it is limited to 0.48" diameter, to reduce light from neighbors.
+- v = F_K / EE(R_K): the flux in the Kron ellipse divided by the encircled energy at the circularized Kron radius.
 
-3. **Lookup (ABC).** Among the realistic injections of the field (Sersic sources injected into the real images, detected
-   and measured exactly as real sources, weighted to the field's real population), take the 100 whose features
-   are closest to the source's (standardized distances). Their true totals over their u give c = true / u. Inside
-   this neighborhood a weighted linear fit of log c on the features removes the neighbors' offset from the source;
-   the weighted median of the corrected c is the estimate.
-4. **Total** = u x c. **Error** = u x half the 16-84% range of the neighbors' c, with a 1% systematic in
-   quadrature.
+Each source is described by eight measured quantities (the summary statistics of the ABC):
 
-This is approximate Bayesian computation with local-linear regression adjustment (Beaumont, Zhang & Balding 2002,
-Genetics 162, 2025): the injections are simulations from the prior (the field's population, through the closure
-weights), the image and measurement are the forward model, the eight features are the summary statistics, the 100
-nearest injections are the accepted simulations, and the regression-adjusted log c values are draws from the
-posterior of c given the source's features. The total is the posterior median times u. Because the simulations carry
-the truth, the corrections for noise boosting near the detection limit, for light outside the aperture and for
-neighbor light are learned, not modeled.
+| name | definition |
+|---|---|
+| `m_u` | magnitude of u |
+| `lsn` | log10 S/N of u |
+| `lc` | log10 v / u |
+| `conc` | log10 f(0.20") / f(0.48"), the ratio of the fluxes in the two smallest catalog apertures |
+| `zeta` | asinh of the dipole amplitude of the light in the annulus R_K-2 R_K outside all segments, times the area of the Kron circle, over the noise in a circle of radius R_K |
+| `mfrac` | fraction of the Kron aperture covered by other segments |
+| `ldseg` | log10 distance (pixels) to the nearest pixel of another segment |
+| `zown` | asinh of the dipole amplitude of the light in the source's own segment beyond the reference aperture, over u |
 
-## Output
+## Estimate
 
-| column | unit | meaning |
-|---|---|---|
-| `total`, `total_err` | nJy | total flux and its 1-sigma error |
-| `c_16`, `c_50`, `c_84` | | percentiles of c = total / u |
-| `u`, `su` | nJy | point-source total and its noise |
-| `flag_lookup_sparse` | | the source lies outside the well-sampled range of the injections (about 1% of sources) |
-| `flag_depth` | | the local depth is unusually poor or undefined (input check) |
+1. Sersic sources are injected into the images, one per trial, and detected and measured in the same way as the
+   real sources (`abckron inject --design R`). Each injection carries a weight that makes the weighted population
+   match the real catalog in magnitude, size and point-source fraction (the closure weights). The weighted
+   injections are the prior; injecting into the real images and measuring them is the forward model.
+2. For a source, the 100 injections nearest in the eight quantities (each scaled by its robust standard
+   deviation over the injections) are selected.
+3. Within these 100, a weighted least-squares fit of log10 c on the eight quantities gives the local slopes; each
+   injection's log10 c is shifted by the slopes times its offset from the source (local-linear regression
+   adjustment; Beaumont, Zhang & Balding 2002, Genetics 162, 2025).
+4. The adjusted values sample the posterior of c. The total is u times their weighted median, and the error is u
+   times half their 16th-84th percentile range, combined in quadrature with a 1% systematic error on u.
 
-## What a field needs
+Sources whose 100th neighbor lies farther than the 99th percentile of the same distance among the injections are
+flagged (`flag_lookup_sparse`, about 1% of sources).
 
-The prepared images (detection and Kron images with errors, valid mask, PSFs, release segmentation and catalog;
-`docs/inputs.md`) and one calibration: a noise model, about 96,000 realistic injections (about 12 minutes on eight
-cores for a 7500 x 7500 px field), and for validation a second, independent injection set. `bkron run-all` does all of it
+## Calibration
+
+A field needs about 96,000 injection trials for the lookup (12 minutes on eight cores for a 7500 x 7500 pixel
+field). A second, independent injection set is used to validate the model. `abckron run-all` runs both
 (`docs/recalibration.md`).
 
 ## Performance
 
-Injection sets never used to build the method, four fields (MINERVA UDS LW and F444W, UNCOVER LW, GLIMPSE LW)
-pooled; percent of sources at catalog S/N >= 7 (>= 20 where marked):
+Injection sets not used for calibration, MINERVA UDS LW, UNCOVER LW and GLIMPSE LW pooled; percentage of sources
+at S/N >= 7 (S/N >= 20 where marked) whose total differs from the true total by the factor given:
 
-| test set | method | 4x too bright | 2x too bright | 4x too bright (S/N >= 20) | 2x too faint |
+| test set | method | > 4x too bright | > 2x too bright | > 4x too bright, S/N >= 20 | > 2x too faint |
 |---|---|---|---|---|---|
-| Sersic injections | aperpy v1.2 | 3.91 | 10.77 | 2.65 | 0.34 |
-| | **B-Kron** | **0.17** | **1.35** | **0.17** | **1.56** |
-| real galaxies, re-injected | aperpy v1.2 | 3.45 | 10.38 | 3.70 | 0.10 |
-| | **B-Kron** | **0.19** | **1.54** | **0.28** | **0.23** |
+| Sersic sources (24,000 trials per field) | SExtractor Kron | 5.12 | 14.01 | 3.61 | 0.33 |
+| | ABC-Kron | 0.19 | 1.59 | 0.18 | 1.95 |
+| real galaxies re-injected (48,000 trials per field) | SExtractor Kron | 4.28 | 12.78 | 4.21 | 0.12 |
+| | ABC-Kron | 0.15 | 1.50 | 0.22 | 0.22 |
 
-Median total / true by catalog S/N (Sersic injections): compact sources 1.09, 1.06, 1.04, 1.01 and extended sources
-0.72, 0.81, 0.91, 0.99 at S/N 5-7, 7-10, 10-20, >= 20.
+SExtractor Kron is the Kron flux with the PSF correction of the aperpy v1.2 catalogs. The real galaxies are
+isolated galaxies of S/N >= 20 cut from the images, dimmed by factors of 2-8, reduced in size accordingly and
+injected at random positions.
+
+Median total / true flux of extended Sersic sources at true S/N 6-24, by true half-light radius:
+
+| r_e | 0.14" | 0.25" | 0.39" | 0.71" | 1.41" |
+|---|---|---|---|---|---|
+| SExtractor Kron | 1.06 | 1.01 | 0.93 | 0.84 | 0.74 |
+| ABC-Kron | 0.89 | 0.81 | 0.73 | 0.62 | 0.40 |
 
 ## Limitations
 
-- **As realistic as the injections.** The training sources are Sersic profiles; re-injected real galaxies agree
-  (table above), but unusual morphologies may not.
-- **Faint extended galaxies.** Below S/N 20 no method can tell a faint extended galaxy from a compact one; B-Kron
-  is unbiased on average but gives extended galaxies 70-90% of their light there.
-- **Below S/N 5** totals are unbiased in the median but 2x too faint for 9-17% of the sources.
-- **Over-subtracted backgrounds.** Where the image producer's background step removed part of a galaxy's own wings
-  (the UNCOVER and GLIMPSE mosaics: about 10% between 2 and 4 Kron radii), injections do not see it and totals
-  inherit it (`docs/inputs.md`).
+- The training sources are Sersic profiles. Re-injected real galaxies give similar failure rates, but other
+  morphologies are not tested.
+- Large galaxies of low surface brightness are underestimated at low S/N (table above). Such galaxies are rare
+  among injections with the same measured quantities, and most of their neighbors in the lookup are smaller
+  galaxies or sources with neighbor light in the Kron aperture.
+- Below S/N 5 the median total is unbiased, but 9-17% of the sources are more than 2 times too faint.
+- Where the image's background subtraction removed part of a galaxy's own outer light, the injections do not
+  reproduce this, and the totals inherit it (`docs/inputs.md`).
 
 ## Alternative estimator
 
-`[method] estimator = "eb"` selects EB-Kron, an empirical-Bayes model with an explicit likelihood and a prior
-fitted to the real catalog (`docs/eb_kron.md`).
+`[method] estimator = "eb"` selects EB-Kron, an empirical-Bayes model with an explicit likelihood for u and v
+and a prior on c fitted to the real catalog (`docs/eb_kron.md`).

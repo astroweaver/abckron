@@ -331,7 +331,7 @@ def run_measure(cfg: Config, noise_path: str | Path, runs_root: str | Path, comm
     """`abckron measure`: measure a field into a new `runs_root/measure/vNN`.
 
     Writes measured.fits (and segmap.fits with `save_segmap`), config.resolved.toml, MANIFEST.json,
-    README.md and measure.log. `noise_path` is a noise_model.json or an ebmodel.json (its noise model:
+    README.md and measure.log. `noise_path` is a noise_model.json or a model.json (its noise model:
     a table to apply a model to must be measured with the model's own noise model).
     """
     from astropy.io import fits

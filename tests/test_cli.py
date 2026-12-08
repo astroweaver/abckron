@@ -48,7 +48,7 @@ def test_build_model_reproduces_fixture(model_v21: EBModel, golden: Table, tmp_p
     noise, prior = tmp_path / "noise.json", tmp_path / "prior.json"
     noise.write_text(json.dumps(model_v21.noise.to_dict()))
     prior.write_text(json.dumps(model_v21.prior.to_dict()))
-    out = tmp_path / "ebmodel.json"
+    out = tmp_path / "model.json"
     argv = ["build-model", "-c", str(CONFIGS / "minerva_uds_lw_v21.toml"), "--psf", str(DATA / "minerva_matched_psf.fits"),
             "--kernel", str(DATA / "minerva_error_kernel_v02.json"), "--noise", str(noise), "--prior", str(prior),
             "--out", str(out)]

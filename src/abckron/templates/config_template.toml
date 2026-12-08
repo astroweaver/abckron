@@ -4,11 +4,9 @@
 # the key names (_pix, _arcsec, _njy, _dex). Relative paths are relative to this file's directory;
 # machine paths can go into a separate local TOML passed with --local (keep it out of git).
 #
-# Method: ABC-Kron v4.0 (default from 2026-12-08): the injection lookup. total = u x c, with log10 c the weighted
-# median of log10(true / u) over the 100 closure-weighted R injections nearest in measured features (magnitude, S/N,
-# Kron / u, concentration and continuous crowding measures), local-linear corrected ([lookup], docs/method.md).
-# The reference aperture keeps the D048 cap only below S/N 20. The v2.1.2 empirical-Bayes posterior stays
-# available with [method] estimator = "eb". The lookup needs large R injection sets ([pipeline] n_inject_R).
+# Method: ABC-Kron (docs/method.md). The total is u times the posterior median of c, estimated from the 100 R
+# injections nearest to the source in eight measured quantities ([lookup]). The empirical-Bayes estimator EB-Kron
+# is selected with [method] estimator = "eb". The lookup needs large R injection sets ([pipeline] n_inject_R).
 # Fill in first: machine paths in NAME.local.toml ([images] dir, [catalog] path), the release's [detection]
 # and aperture settings, [photometry] ee_floors (abckron floors --catalog CAT), [inject] block_pix and
 # [inject.R] mag. Check with: abckron config THIS.toml --local NAME.local.toml --check
@@ -77,22 +75,22 @@ window_pix = 40.0                     # cutout half size of the segment features
 
 [method]
 nofill = true                         # Kron flux without masked-area fill
-kron_floor_pix = 2.5                  # D020 Kron floor; v3: 0.0
+kron_floor_pix = 2.5                  # Kron radius floor: the D020 radius
 max_aper_idx = 2                      # reference aperture capped at D048
-switch_max_snr = inf                  # Kron-free switch at every S/N (v2.1.2; v2.1.1: 20, only below u/su)
-crowd_rules = ["d_seg", "zeta_iso", "mfrac_iso2"]   # v3: ["d_seg"]
+switch_max_snr = inf                  # EB-Kron: Kron-free rule for crowded sources at every S/N
+crowd_rules = ["d_seg", "zeta_iso", "mfrac_iso2"]   # EB-Kron: crowding rules of the Kron-free rule
 crowd_d_seg_pix = 8.0
 crowd_zeta_iso_crit = 1.91
 crowd_mfrac_iso2_min = 0.05
 crowd_norm_radius_pix = 8.75          # zeta_iso in noise units of the D070 circle
 zeta_k_crit = "calibrate"             # 99th percentile of isolated G injections (MINERVA 1.8938)
 zeta_k_percentile = 99.0
-halo_crit = 0.5                       # halo guard: zown / u > halo_crit (v2.1.2; v2.1.1: 0.53)
+halo_crit = 0.5                       # EB-Kron halo guard: zown / u > halo_crit
 halo_cap_idx = 3                      # halo rows: aperture and prior area capped at D070
 halo_u = "use_aper"                   # u of the uncapped use_aper in zown / u
-f_sys = [0.01, 0.02]                  # fractional systematics of u and v; v3: [0.0, 0.0]
-depth_floor = 0.3                     # depth_eff = max(depth, 0.3) (B2)
-env_isolated_nn_rk = 2.0              # kernel env 0: nearest detection beyond this many Kron radii (v2.1.2; v2.1.1: 3)
+f_sys = [0.01, 0.02]                  # fractional systematic errors of u and v
+depth_floor = 0.3                     # depth_eff = max(depth, 0.3)
+env_isolated_nn_rk = 2.0              # EB-Kron kernel class 0: nearest detection beyond this many Kron radii
 max_aper_snr = 20.0                   # v4: D048 cap only below this S/N in the uncapped use_aper (inf: always)
 ref_aper_iso_div = 0.0                # > 0: reference radius r_iso / this (Labbe et al. 2003), no D048 cap; 0: off
 ref_aper_iso_scope = "all"            # rows with the isophotal reference aperture: "all" or "crowded"
@@ -105,12 +103,12 @@ kernel_mag = 0.4                      # Gaussian cell kernel (mag)
 kernel_area_dex = 0.15
 n_iter = 250
 tol_gap = 0.0                         # duality-gap stop; 0: always n_iter iterations
-area = "iso"                          # v3: "isodep" (A' = A_iso * depth_eff**beta)
-beta = 0.0                            # v3: "calibrate"
-halo_area_cap = "before_rescale"      # v3: "after_rescale"
-em_init = "mag_marginal"              # B7 (v2.1: "uniform")
-em_exclude_flat = true                # B7 (v2.1: false)
-start_floor = 1e-12                   # floor of the mag_marginal EM start (0: none, as the review's v3)
+area = "iso"                          # "isodep": A' = A_iso * depth_eff**beta
+beta = 0.0                            # or "calibrate" (with area = "isodep")
+halo_area_cap = "before_rescale"      # or "after_rescale"
+em_init = "mag_marginal"              # EM start of the prior fit: "mag_marginal" or "uniform"
+em_exclude_flat = true                # fit the prior on the rows with a Kron measurement
+start_floor = 1e-12                   # floor of the mag_marginal EM start (0: none)
 beta_fit = { rule = "binned_slope", mag_range = [22.75, 26.75], snr_min = 5.0, depth_split = 0.8, n_depth_bins = 10 }
 
 [kernel]
@@ -121,11 +119,11 @@ n_comp = 3
 n_iter = 500
 min_n = 100
 max_sys_ratio = 0.5
-cells = { env0 = "mixture", env1 = "mixture", env2 = "mixture" }   # v3: env0 and env1 "gaussian_moments"
+cells = { env0 = "mixture", env1 = "mixture", env2 = "mixture" }   # or "gaussian_moments" per class
 
 [errors]
 inflation = "calibrate"               # f_err per class from R injections; "none" or four numbers
-                                      # (without R injections: MINERVA LW v2.1.1 [1.585, 1.721, 2.259, 1.559])
+                                      # (MINERVA LW values: [1.585, 1.721, 2.259, 1.559])
 
 [flags]                               # flag thresholds (no total depends on them)
 kron_masked_d_seg_pix = 2.5
@@ -145,7 +143,7 @@ edge_margin_pix = 170
 block_pix = 1500                      # sky blocks: bootstrap unit of validate; the image
                                       # should hold at least 4 x 4 blocks (block_pix <= image side / 4)
 match_radius_pix = 3.0
-absorbed_flux_share = 0.5             # matching fix (v04)
+absorbed_flux_share = 0.5             # a match that is mostly an earlier detection counts as preexisting
 
 [inject.G]                            # profile grid in true S/N of the first aperture
 point_frac = 0.2
@@ -168,6 +166,8 @@ re_clip_arcsec = [0.01, 2.0]
 n_sersic_weights = [0.55, 0.30, 0.15]
 n_sersic_ranges = [[0.8, 1.5], [1.5, 2.5], [2.5, 4.0]]
 q = [0.25, 1.0]
+large_frac = 0.0                      # oversample large galaxies: this fraction with log-uniform r_e (weights undo it)
+large_re_arcsec = [0.3, 1.5]
 
 [inject.T]                            # option: real-galaxy templates (abckron templates, then inject --design T)
 library = ""                          # library directory written by abckron templates; "" = none

@@ -1,8 +1,8 @@
 """`abckron` command line.
 
 Commands:
-    abckron apply --model ebmodel.json --catalog measured.fits --out totals.fits [--keep det_id,cat_id]
-    abckron info ebmodel.json
+    abckron apply --model model.json --catalog measured.fits --out totals.fits [--keep det_id,cat_id]
+    abckron info model.json
     abckron config CONFIG.toml [--local local.toml] [--check]
     abckron floors --catalog SUPER_CATALOG.fits [-c CONFIG.toml]             -> [photometry] ee_floors
     abckron init NAME [--out DIR]                                            -> DIR/NAME.toml, DIR/NAME.local.toml
@@ -228,7 +228,7 @@ def parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("apply", help="totals, errors and flags for a measured catalog")
-    p.add_argument("--model", required=True, type=Path, help="ebmodel.json")
+    p.add_argument("--model", required=True, type=Path, help="model.json")
     p.add_argument("--catalog", required=True, type=Path, help="measured table with the input columns")
     p.add_argument("--out", required=True, type=Path, help="output table (never overwritten)")
     p.add_argument("--keep", default=None,
@@ -279,7 +279,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("-c", "--config", required=True, type=Path)
     p.add_argument("--local", type=Path, default=None, help="machine-local overrides (paths)")
     p.add_argument("--noise", required=True, type=Path,
-                   help="noise_model.json, or the ebmodel.json to apply later (its noise model; err_ref sets depth)")
+                   help="noise_model.json, or the model.json to apply later (its noise model; err_ref sets depth)")
     p.add_argument("--runs", type=Path, default=Path("runs"), help="root of the versioned run directories")
     p.add_argument("--save-segmap", action="store_true", help="also write the detection segmentation (large)")
     p.set_defaults(func=cmd_measure)

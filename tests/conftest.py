@@ -12,7 +12,7 @@ from abckron.model import EBModel
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "tests" / "data"
-CONFIGS = ROOT / "configs"
+CONFIGS = ROOT / "tests" / "configs"        # configurations used by the tests (MINERVA v2.1-v3)
 
 # The MINERVA fixtures in tests/data are local only (not distributed with the code). Without them, tests that use
 # them are skipped: tests that request a data fixture, and every test of a module with NEEDS_DATA = True.

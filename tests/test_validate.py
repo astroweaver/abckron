@@ -153,7 +153,7 @@ def dev_tables() -> list[tuple[str, Table]]:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     from abckron.config import load_config
-    cfg = load_config(ROOT / "configs" / "minerva_uds_lw_v21.toml")
+    cfg = load_config(ROOT / "tests" / "configs" / "minerva_uds_lw_v21.toml")
     runs = Path(V03B) / "runs"
     return [(f"{kind}_{name}", mod.legacy_set(runs, name, kind, cfg)) for name in mod.DEV_SETS for kind in ("G", "R")]
 

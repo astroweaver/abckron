@@ -96,7 +96,7 @@ class NoiseModel:
         return cls.from_dict(json.loads(Path(path).read_text()))
 
     def fingerprint(self) -> str:
-        """SHA-256 of the model's canonical JSON: the same for a noise_model.json and the copy in an ebmodel.json."""
+        """SHA-256 of the model's canonical JSON: the same for a noise_model.json and the copy in a model.json."""
         return hashlib.sha256(json.dumps(self.to_dict(), sort_keys=True).encode()).hexdigest()
 
     def to_json(self, path: str | Path) -> Path:
@@ -109,7 +109,7 @@ class NoiseModel:
 
 
 def load_noise(path: str | Path) -> NoiseModel:
-    """The noise model of a noise_model.json (`abckron noise`) or the one stored in an ebmodel.json.
+    """The noise model of a noise_model.json (`abckron noise`) or the one stored in a model.json.
 
     Raises:
         ValueError: the file is neither.
@@ -119,7 +119,7 @@ def load_noise(path: str | Path) -> NoiseModel:
         return NoiseModel.from_dict(d["noise"])
     missing = [k for k in ("r_pix", "sigma", "corr", "err_ref", "slope", "amp") if k not in d]
     if missing:
-        raise ValueError(f"{path} is neither a noise_model.json nor an ebmodel.json (lacks {missing})")
+        raise ValueError(f"{path} is neither a noise_model.json nor a model.json (lacks {missing})")
     return NoiseModel.from_dict(d)
 
 
@@ -147,7 +147,7 @@ def check_table_noise(table: Any, noise: NoiseModel, what: str = "table") -> Non
         raise ValueError(f"{what} was measured with a noise model with err_ref {float(meta['ERR_REF']):.6g}, not this "
                          f"one ({noise.err_ref:.6g}): its depth column would rescale su and sv by "
                          f"{noise.err_ref / float(meta['ERR_REF']):.3f}. Measure the table with the same noise model "
-                         f"(abckron measure --noise accepts the ebmodel.json)")
+                         f"(abckron measure --noise accepts the model.json)")
     if "NOISESHA" in meta and meta["NOISESHA"] != noise.fingerprint():
         raise ValueError(f"{what} was measured with another noise model (NOISESHA {str(meta['NOISESHA'])[:12]} vs "
                          f"{noise.fingerprint()[:12]}); measure it with the same noise model")

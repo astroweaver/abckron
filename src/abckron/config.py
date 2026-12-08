@@ -443,8 +443,12 @@ class RDesignConfig:
     n_sersic_weights: tuple[float, ...] = (0.55, 0.30, 0.15)
     n_sersic_ranges: tuple[tuple[float, float], ...] = ((0.8, 1.5), (1.5, 2.5), (2.5, 4.0))
     q: tuple[float, float] = (0.25, 1.0)
+    large_frac: float = 0.0                             # galaxies drawn instead from log-uniform r_e in large_re_arcsec
+    large_re_arcsec: tuple[float, float] = (0.3, 1.5)   # (oversamples large galaxies; closure weights undo it)
 
     def __post_init__(self) -> None:
+        if not (0 <= self.large_frac < 1 and 0 < self.large_re_arcsec[0] < self.large_re_arcsec[1]):
+            raise ValueError("R design: 0 <= large_frac < 1 and 0 < large_re low < high")
         if len(self.n_sersic_weights) != len(self.n_sersic_ranges) or not np.isclose(sum(self.n_sersic_weights), 1.0):
             raise ValueError("R design: one n_sersic range per weight, weights summing to 1")
         if not (self.mag[0] < self.mag[1] and 0 <= self.point_frac < 1 and 0 < self.q[0] <= self.q[1] <= 1):
@@ -681,6 +685,10 @@ class Config:
                     d[section].pop(key)
         if "inject" in d and self.inject.T == default.inject.T:     # optional template design (2026-12-08)
             d["inject"].pop("T")
+        if "inject" in d and self.inject.R.large_frac == 0.0 and \
+                self.inject.R.large_re_arcsec == default.inject.R.large_re_arcsec:      # added 2026-12-08
+            d["inject"]["R"].pop("large_frac")
+            d["inject"]["R"].pop("large_re_arcsec")
         if not include_paths:
             for section, keys in PATH_KEYS.items():
                 for key in keys:

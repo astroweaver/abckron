@@ -3,10 +3,10 @@
 Public API (loaded on first use, so that `abckron.cli` can set thread limits before numpy loads):
 
     import abckron
-    totals = abckron.catalog_totals("field.toml", "ebmodel.json", local="field.local.toml")   # measure + apply, one call
+    totals = abckron.catalog_totals("field.toml", "model.json", local="field.local.toml")   # measure + apply, one call
 
-    cfg = abckron.load_config("configs/minerva_uds_lw_v40.toml")
-    model = abckron.load_model("ebmodel.json")
+    cfg = abckron.load_config("configs/minerva_uds_lw.toml")
+    model = abckron.load_model("model.json")
     totals = abckron.apply(measured_table, model)
 
     # recalibration (each step also exists as a command writing a versioned run directory)

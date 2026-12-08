@@ -108,6 +108,10 @@ def _profiles_r(rng: np.random.Generator, n: int, r: RDesignConfig) -> dict[str,
     comp = np.searchsorted(np.cumsum(r.n_sersic_weights)[:-1], pick, side="right")
     sersic_n = np.choose(comp, draws)
     sersic_n = np.where(point, 0.0, sersic_n)
+    if r.large_frac > 0:        # large-galaxy component: log-uniform r_e (drawn last, so other designs are unchanged)
+        big = ~point & (rng.uniform(size=n) < r.large_frac)
+        lo_re, hi_re = np.log10(r.large_re_arcsec)
+        re = np.where(big, 10 ** rng.uniform(lo_re, hi_re, n), re)
     return {"point": point, "re": re, "sersic_n": sersic_n, "target_snr": np.full(n, np.nan), "mag_total": m}
 
 

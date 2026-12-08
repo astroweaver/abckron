@@ -321,9 +321,9 @@ def compare(m1: EBModel, m2: EBModel, out: Path, labels: tuple[str, str] = ("A",
 def add_plot_parser(sub: Any) -> None:
     """Register `abckron plot-prior` on the CLI's subparsers."""
     p = sub.add_parser("plot-prior", help="prior atlas of a model, or two models compared (needs matplotlib)")
-    p.add_argument("--model", required=True, type=Path, help="ebmodel.json")
+    p.add_argument("--model", required=True, type=Path, help="model.json")
     p.add_argument("--real", type=Path, default=None, help="measured catalog of the model's field (density contours)")
-    p.add_argument("--compare", type=Path, default=None, help="second ebmodel.json: comparison figure instead")
+    p.add_argument("--compare", type=Path, default=None, help="second model.json: comparison figure instead")
     p.add_argument("--compare-real", type=Path, default=None, help="measured catalog of the second model's field")
     p.add_argument("--labels", default="", help="two comma-separated labels for --compare (default: field names)")
     p.add_argument("--title", default="", help="atlas title (default: field and method)")

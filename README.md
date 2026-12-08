@@ -1,140 +1,148 @@
 # abckron
 
-ABC-Kron: total fluxes for JWST catalogs that stay reliable for faint, crowded and extended sources.
+Total fluxes of sources in JWST imaging catalogs, estimated by approximate Bayesian computation (ABC) on
+source injections into the same images. The method is called ABC-Kron.
 
-![ABC-Kron and SExtractor Kron: fraction of sources 4x and 2x too bright at S/N >= 7, per field](docs/images/rates.png)
+![Fraction of sources with totals 4x and 2x too bright at S/N >= 7, per field](docs/images/rates.png)
 
-On realistic injections never used to build it (MINERVA LW, UNCOVER LW, GLIMPSE LW), 0.19% of sources at S/N >= 7
-come out 4x too bright and 1.6% 2x too bright, against 5.1% and 14.0% for SExtractor Kron (the Kron flux with a PSF
-correction, as in aperpy v1.2).
+*Fraction of sources whose total flux is more than 4 or 2 times the true value, at S/N >= 7, for the SExtractor
+Kron total (Kron flux with a PSF correction, as in the aperpy v1.2 catalogs) and for ABC-Kron. Sersic sources
+injected into the MINERVA UDS, UNCOVER and GLIMPSE NIRCam LW images; none of these injections were used to
+calibrate ABC-Kron. Pooled over the three fields: 5.1% and 14.0% (SExtractor Kron), 0.19% and 1.6% (ABC-Kron).*
 
-## How it works
+## Method
 
-Every source has two flux measurements that are noisy in different ways:
+Two flux measurements of each source are used:
 
-- **u, the aperture flux**: flux in a small circular aperture divided by the PSF's encircled energy (EE) there.
-  This is the total if the source were a point source. Its noise is small and close to Gaussian, but it misses the
-  light of extended galaxies.
-- **v, the Kron flux**: flux in the Kron ellipse divided by EE at the Kron radius. It captures extended light, but
-  it is noisy, and its errors have a heavy tail toward too bright (neighbor light, noise boosting the ellipse).
+- u, the point-source total: the flux in a small circular aperture divided by the encircled energy (EE) of the
+  PSF at that radius. Its noise is small and nearly Gaussian, but it misses the outer light of extended sources.
+- v, the Kron total: the flux in the Kron ellipse divided by the EE at the Kron radius. It includes the outer
+  light, but its errors are large and skewed to high values by light from neighbors and by noise.
 
 <p align="center"><img src="docs/images/ex_B.png" width="260" alt="isolated galaxy with the reference aperture and the Kron ellipse"></p>
 
-*u is measured in the orange circle, v in the dashed Kron ellipse. Blue outline: the source's segment; red: other
+*u is measured in the orange circle and v in the dashed Kron ellipse. Blue: the source's segment; red: other
 segments.*
 
-The total is u x c, with c = total / u: 1 for a point source, larger for extended galaxies. ABC-Kron estimates c by
-approximate Bayesian computation with local-linear regression adjustment ([Beaumont, Zhang & Balding 2002,
-Genetics 162, 2025](https://doi.org/10.1093/genetics/162.4.2025)):
+The total flux is T = c u, where c = T / u is 1 for a point source and larger for extended sources. ABC-Kron
+estimates c by ABC with local-linear regression adjustment ([Beaumont, Zhang & Balding 2002, Genetics 162,
+2025](https://doi.org/10.1093/genetics/162.4.2025)):
 
-1. **Simulate.** Inject realistic galaxies into the same images and measure them exactly like real sources;
-   weight them so they follow the field's real population (the prior).
-2. **Summarize.** Describe every source by eight measured features: magnitude and S/N of u, Kron flux over u,
-   concentration (flux in 0.2" over 0.48"), and four crowding measures (one-sided light around the Kron aperture,
-   masked fraction of the Kron aperture, distance to the nearest other segment, one-sided light in its own segment).
-3. **Accept.** Take the 100 injections whose features are closest to the source's.
-4. **Adjust.** Within those 100, fit how log c changes with the features and shift each to the source's features.
-   The adjusted values are draws from the posterior of c; the total is u times their median, the error their
-   16-84% range.
+1. Sersic sources are injected into the images and detected and measured in the same way as the real sources.
+   The injections are weighted so that their population matches the real catalog; this weighted population is
+   the prior.
+2. Each source is summarized by eight measured quantities: the magnitude and S/N of u, log v/u, the concentration
+   log f(0.20")/f(0.48"), and four crowding measures (asymmetric light in an annulus around the Kron aperture,
+   the fraction of the Kron aperture covered by other segments, the distance to the nearest other segment, and
+   the asymmetric light within the source's own segment).
+3. The 100 injections nearest to the source in these quantities are selected.
+4. Within those 100, log c is regressed linearly on the summary quantities and each value is shifted to the
+   source's. The adjusted values sample the posterior of c. The total is u times their median, and the error
+   follows from their 16th and 84th percentiles.
 
-Noise boosting near the detection limit, light outside the aperture and neighbor light are thereby corrected against
-the truth, without a model for each.
+Because the injections carry their true fluxes, the corrections for flux boosting near the detection limit, for
+light outside the aperture and for light from neighbors come from the data, without a separate model for each.
 
 ![Posterior of c for four example sources](docs/images/neighbors.png)
 
-*The 100 nearest injections (gray, after adjustment) give the posterior of c for four injected sources (below); blue:
-ABC-Kron's estimate and its 16-84% range; black: the true c; red: the Kron flux's c.*
+*Posterior of c (gray: the 100 adjusted injections) for the four injected sources shown below. Blue: ABC-Kron
+estimate and 16th-84th percentile range; black: true c; red: c from the Kron flux.*
 
 <table>
 <tr>
 <td align="center"><img src="docs/images/ex_B.png" width="190"><br><b>B. Isolated galaxy</b></td>
 <td align="center"><img src="docs/images/ex_D.png" width="190"><br><b>D. Neighbor light in the Kron ellipse</b></td>
-<td align="center"><img src="docs/images/ex_A.png" width="190"><br><b>A. Crowded compact source</b></td>
+<td align="center"><img src="docs/images/ex_A.png" width="190"><br><b>A. Compact source near a neighbor</b></td>
 <td align="center"><img src="docs/images/ex_C.png" width="190"><br><b>C. Faint extended galaxy</b></td>
 </tr>
 <tr>
-<td>S/N 35. True 91.9 nJy; SExtractor Kron 0.93x, <b>ABC-Kron 0.94x</b>: all agree.</td>
-<td>S/N 21. True 37.2 nJy; SExtractor Kron 2.82x, <b>ABC-Kron 0.88x</b>: the Kron ellipse takes in a bright
-neighbor's halo; injections with the same crowding signature put c at 1.2, not the Kron value 3.0.</td>
-<td>S/N 11. True 9.6 nJy; SExtractor Kron 2.85x, <b>ABC-Kron 1.15x</b>: a neighbor's wing lies inside the Kron
-ellipse; ABC-Kron discounts it.</td>
-<td>S/N 6.5. True 28.1 nJy; SExtractor Kron 0.88x, <b>ABC-Kron 0.87x</b>: isolated and faint; ABC-Kron follows
-the Kron flux.</td>
+<td>S/N 35, true total 91.9 nJy. SExtractor Kron 0.93, ABC-Kron 0.94 times the true total.</td>
+<td>S/N 21, true total 37.2 nJy. SExtractor Kron 2.82, ABC-Kron 0.88. The Kron ellipse includes the halo of the
+bright neighbor at upper left. Injections with the same crowding measures have c near 1.2; the Kron flux gives
+3.0.</td>
+<td>S/N 11, true total 9.6 nJy. SExtractor Kron 2.85, ABC-Kron 1.15. Part of a neighbor lies inside the Kron
+ellipse.</td>
+<td>S/N 6.5, true total 28.1 nJy. SExtractor Kron 0.88, ABC-Kron 0.87.</td>
 </tr>
 </table>
 
-*Injected galaxies in the MINERVA LW image; "x" is the estimate divided by the true total.*
+*Injected galaxies in the MINERVA UDS LW image.*
 
-**Known limitation.** Large, low-surface-brightness galaxies at low S/N (r_e >= 0.5" at S/N < 25) have few
-look-alikes among the injections and come out too faint (about 0.6 of their light at r_e 0.7"). See
-`docs/method.md`.
+Large galaxies of low surface brightness are underestimated at low S/N: at S/N 6-24, ABC-Kron recovers about 0.6
+of the flux of galaxies with r_e = 0.7" (SExtractor Kron: 0.84). See `docs/method.md`.
 
-## Install
+## Installation
 
 ```bash
-pip install "abckron @ git+https://github.com/ivolabbe/abckron@v0.4.1"          # as a dependency
+pip install "abckron @ git+https://github.com/ivolabbe/abckron@v0.4.1"
 ```
 
-or, for development:
+For development:
 
 ```bash
 git clone https://github.com/ivolabbe/abckron && cd abckron
-pip install -e '.[test,plots]'
+pip install -e '.[test]'
 ```
 
-Requires numpy, scipy, astropy and sep 1.4.x.
+Dependencies: numpy, scipy, astropy, sep 1.4.x and matplotlib.
 
-## Use
+## Usage
 
-A field needs its prepared images (detection and Kron images with errors, valid mask, PSFs, the release
-segmentation and catalog; `docs/inputs.md`), one config and one calibration:
+A field needs its prepared images (detection and Kron images with their error maps, a valid-pixel mask, the
+PSFs, and the segmentation map and catalog of the release; `docs/inputs.md`), a configuration file and a
+calibration.
+
+The configuration is a TOML file, because it is written and commented by hand. The calibrated model is a JSON
+file, because it is written by the code and holds arrays (the noise model, the PSF growth curve and the
+injections used by the lookup).
 
 ```bash
-abckron init my-field --out configs        # annotated config + my-field.local.toml for machine paths
-# fill in the paths (my-field.local.toml) and the release's detection and aperture settings (my-field.toml)
+abckron init my-field --out configs      # writes my-field.toml and my-field.local.toml (machine paths)
 abckron config configs/my-field.toml --local configs/my-field.local.toml --check
 abckron run-all -c configs/my-field.toml --local configs/my-field.local.toml --runs runs
 ```
 
-`run-all` builds the noise model, measures the field, runs the injections, calibrates, validates and writes the
-totals (`runs/apply/v01/totals.fits`), each step in a versioned run directory (about 30 minutes on eight cores for a
-7500 x 7500 px field). Afterwards, from Python (e.g. inside aperpy):
+`run-all` builds the noise model, measures the field, runs the injections, calibrates and validates the model,
+writes the totals (`runs/apply/v01/totals.fits`) and a diagnostic report, each step in its own run directory.
+A 7500 x 7500 pixel field takes about 30 minutes on eight cores. The calibrated model is
+`runs/calibrate/v01/model.json`. From Python, for example inside a catalog pipeline:
 
 ```python
 import abckron
 
-totals = abckron.catalog_totals("configs/my-field.toml", "runs/calibrate/v01/ebmodel.json",
-                                local="configs/my-field.local.toml")
+totals = abckron.catalog_totals("configs/my-field.toml", "runs/calibrate/v01/model.json",
+                                local="configs/my-field.local.toml", report_dir="report")
 ```
 
-or for a table that was already measured with `abckron measure`:
+`catalog_totals` measures the prepared images and applies the model. For a table already measured with
+`abckron measure`:
 
 ```python
-model = abckron.load_model("runs/calibrate/v01/ebmodel.json")
+model = abckron.load_model("runs/calibrate/v01/model.json")
 totals = model.apply(measured)
 ```
 
-Join the result to the release catalog on `cat_id`.
+The column `cat_id` gives the row of the release catalog.
 
 ## Output
 
 | column | unit | meaning |
 |---|---|---|
-| `det_id`, `cat_id`, `x`, `y`, `selected` | | detection, release-catalog row (-1 if unmatched), position, release selection |
+| `det_id`, `cat_id`, `x`, `y`, `selected` | | detection, row in the release catalog (-1 if unmatched), position, release selection |
 | `total`, `total_err` | nJy | total flux and its 1-sigma error |
-| `c_16`, `c_50`, `c_84` | | percentiles of the correction c = total / u |
-| `u`, `su` | nJy | point-source total and its noise |
-| `flag_lookup_sparse` | | outside the well-sampled range of the injections (about 1% of sources) |
-| `flag_depth` | | local depth unusually poor or undefined |
+| `c_16`, `c_50`, `c_84` | | percentiles of c = total / u |
+| `u`, `su` | nJy | point-source total and its error |
+| `flag_lookup_sparse` | | the source lies outside the range well covered by the injections (about 1% of sources) |
+| `flag_depth` | | local noise level below 0.3 of the reference level (implausibly low error map) or undefined |
 
 ## Documentation
 
-- `docs/method.md`: the method, its performance and limitations
-- `docs/inputs.md`: the prepared images and catalog a field needs
-- `docs/config.md`: every config key
-- `docs/recalibration.md`: the calibration steps and their checks
-- `docs/products.md`: run directories and files
-- `docs/eb_kron.md`: the alternative empirical-Bayes estimator (`[method] estimator = "eb"`)
+- `docs/method.md`: method, performance and limitations
+- `docs/inputs.md`: prepared images and catalog
+- `docs/config.md`: configuration keys
+- `docs/recalibration.md`: calibration of a new field
+- `docs/products.md`: run directories and output files
+- `docs/eb_kron.md`: the empirical-Bayes estimator EB-Kron (`[method] estimator = "eb"`)
 
 ## Tests
 
@@ -142,10 +150,10 @@ Join the result to the release catalog on `cat_id`.
 pytest
 ```
 
-Tests that compare with the MINERVA study need its data in `tests/data` (not distributed) and are skipped without
-them.
+Tests that compare with the MINERVA study code need its data in `tests/data`, which is not distributed; without
+it they are skipped.
 
 ## Code provenance
 
-`model.py` and `inject/render.py` are ported from the MINERVA study
-study code; see the module docstrings.
+`model.py` and `inject/render.py` are adapted from the MINERVA study
+study code (see the module docstrings).

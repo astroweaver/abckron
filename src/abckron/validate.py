@@ -99,7 +99,12 @@ def closure_weights(mag: np.ndarray, re_arcsec: np.ndarray, point: np.ndarray, p
     d = design
     rmed0 = d.re_at_pivot_arcsec * 10 ** (d.re_mag_slope * (m - d.re_pivot_mag))
     z0 = np.log10(re / rmed0)
-    p_prop_size = np.exp(-0.5 * (z0 / d.re_scatter_dex) ** 2) / d.re_scatter_dex
+    p_prop_size = np.exp(-0.5 * (z0 / d.re_scatter_dex) ** 2) / d.re_scatter_dex     # sqrt(2 pi) x density in log r_e
+    if d.large_frac > 0:        # mixture with the log-uniform large-galaxy component (same units)
+        lo_re, hi_re = np.log10(d.large_re_arcsec)
+        inside = (np.log10(re) >= lo_re) & (np.log10(re) <= hi_re)
+        p_prop_size = (1 - d.large_frac) * p_prop_size + \
+            d.large_frac * np.where(inside, np.sqrt(2 * np.pi) / (hi_re - lo_re), 0.0)
     w_mag = 10 ** ((params.alpha - d.count_slope) * (m - d.re_pivot_mag))
     z = np.log10(re / (params.r27_arcsec * 10 ** (d.re_mag_slope * (m - d.re_pivot_mag))))
     sig = params.sigma_dex
@@ -626,7 +631,7 @@ def validate_sets(cfg: Config, model_paths: list[Path], set_paths: list[Path], r
 
     Args:
         cfg: configuration (`[validate]` and the scoring axes).
-        model_paths: one or two ebmodel.json files.
+        model_paths: one or two model.json files.
         set_paths: injection tables; they must be fresh (never used to calibrate a model) unless
             `allow_calibration_sets`, in which case the report is marked "in_sample".
         real_path: measured real catalog (closure = "fit").
@@ -785,7 +790,7 @@ def add_validate_parser(sub: Any) -> None:
     p.add_argument("-c", "--config", required=True, type=Path)
     p.add_argument("--local", type=Path, default=None, help="machine-local overrides (paths)")
     p.add_argument("--model", required=True, type=Path, action="append",
-                   help="ebmodel.json; give twice for a paired comparison (second minus first)")
+                   help="model.json; give twice for a paired comparison (second minus first)")
     p.add_argument("--sets", required=True, type=Path, nargs="+", help="injection tables (abckron inject output)")
     p.add_argument("--real", type=Path, default=None, help="measured real catalog (closure = 'fit')")
     p.add_argument("--n-boot", type=int, default=None, help="bootstrap draws (default: [validate] n_boot)")
