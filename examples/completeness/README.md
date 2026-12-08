@@ -209,7 +209,7 @@ Caveats:
   alone (no magnitude scatter), by 0.3-0.5; with the calibration instead of the validation injections, unchanged
   (`--diagnostics`).
 
-### 2. Full photo-z selection
+### 2. Full forward model and photo-z selection
 
 ```bash
 python ../completeness/uv_lf_selection.py primer-uds --dja-h5 dja/primer-uds-south-grizli-v7.2-fix.eazypy.h5 --out uv_lf_selection
@@ -219,7 +219,8 @@ python ../completeness/uv_lf_selection.py primer-uds --dja-h5 dja/primer-uds-sou
 
 ![UV LFs at z ~ 6, 7 and 8, full photo-z selection](images/uvlf_z678_selection.png)
 
-*Same layout. Top: fit with M* fixed to Bouwens+21 (at z ~ 8 also alpha, fixed to the z ~ 7 fit). Bottom: selected
+*Same layout. Top: fit with M* fixed to Bouwens+21 (at z ~ 8 also alpha, fixed to the z ~ 7 fit), to the 50% detection
+completeness limit (dash-dotted). Bottom: selected
 galaxies per 0.5 mag of observed M_UV (black), the contaminants among them (dashed), the best fit plus contaminants
 (blue) and Bouwens+21 through the same selection plus contaminants (green).*
 
@@ -237,8 +238,8 @@ How it is computed:
   fraction of injected galaxies of each true redshift class selected into each class, solved for the true class
   counts by non-negative least squares on the real class counts).
 - Transfer matrix: from set A over the window z_lo - 0.5 to z_hi + 0.5, weighted to the size prior and the comoving
-  volume; the model counts are V_window x T x phi. Fit as above, with M* fixed to Bouwens+21; at z ~ 8 (8 galaxies)
-  alpha is fixed to the z ~ 7 fit.
+  volume; the model counts are V_window x T x phi. Fit as above, to the observed M_UV bins brighter than the 50%
+  detection completeness limit, with M* fixed to Bouwens+21; at z ~ 8 alpha is fixed to the z ~ 7 fit.
 
 Results:
 
@@ -250,8 +251,8 @@ Results:
 | selected | 32.1 | 21.4 | 3.1 |
 | selected galaxies expected (Bouwens+21 x completeness) | 25.2 | 12.2 | 1.6 |
 | photo-z completeness at M_UV = -20.25 / -19.25 / -18.25 | 0.84 / 0.56 / 0.19 | 0.88 / 0.62 / 0.15 | 0.67 / 0.23 / 0.00 |
-| alpha | -1.84 [-2.03, -1.66] | -2.16 [-2.37, -1.95] | -2.16, fixed |
-| log phi* (Mpc^-3) | -3.16 | -3.50 | -3.92 [-4.02, -3.82] |
+| alpha | -1.84 [-2.03, -1.65] | -2.15 [-2.37, -1.92] | -2.15, fixed |
+| log phi* (Mpc^-3) | -3.17 | -3.50 | -4.00 [-4.12, -3.89] |
 | Bouwens+21: alpha, log phi* | -1.93, -3.29 | -2.06, -3.72 | -2.23, -4.05 |
 
 The counts are those brighter than the M_UV limit, where the detection completeness (S/N >= 5, without the photo-z
@@ -259,8 +260,8 @@ selection) is at least 50%. The photo-z completeness is the fraction of detected
 z in the bin that the selection keeps.
 
 - z ~ 6: slope and normalization agree with Bouwens+21 (alpha -1.84 against -1.93).
-- z ~ 7: the slope agrees (-2.16 against -2.06); the counts are 1.75 times the Bouwens+21 expectation.
-- z ~ 8: 4 galaxies brighter than the limit; the slope is not constrained.
+- z ~ 7: the slope agrees (-2.15 against -2.06); the counts are 1.75 times the Bouwens+21 expectation.
+- z ~ 8: 4 galaxies brighter than the limit; with alpha fixed to z ~ 7, log phi* is -4.00 (Bouwens+21: -4.05).
 
 Caveats:
 

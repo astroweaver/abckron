@@ -526,17 +526,21 @@ def main() -> None:
             transfer[k] = np.nan_to_num(num / np.where(den > 0, den, np.inf)[None, :])
         dmt = np.diff(M_TRUE_EDGES)
 
-        def forward(T: np.ndarray, v: float = v_bin, mt: np.ndarray = mt, dmt: np.ndarray = dmt
-                    ) -> Callable[[float, float], np.ndarray]:
-            return lambda ms, al: v * T @ (schechter_mag(mt, 0.0, ms, al) * dmt)
+        # the fits use the observed M_UV bins brighter than the 50% detection completeness limit
+        fit_bins = M_EDGES[1:] <= m50_edge + 1e-9
 
-        fits_ = {k: fit_schechter(counts[k], forward(T, volume[k]), lit_b[:ANCHOR_N]) for k, T in transfer.items()}
-        fits_fixed = {k: fit_schechter(counts[k], forward(T, volume[k]), lit_b[:ANCHOR_N], m_star=float(ref["M_star"]))
-                      for k, T in transfer.items()}
+        def forward(T: np.ndarray, v: float = v_bin, mt: np.ndarray = mt, dmt: np.ndarray = dmt,
+                    sel_m: np.ndarray = fit_bins) -> Callable[[float, float], np.ndarray]:
+            return lambda ms, al: (v * T @ (schechter_mag(mt, 0.0, ms, al) * dmt))[sel_m]
+
+        fits_ = {k: fit_schechter(counts[k][fit_bins], forward(T, volume[k]), lit_b[:ANCHOR_N])
+                 for k, T in transfer.items()}
+        fits_fixed = {k: fit_schechter(counts[k][fit_bins], forward(T, volume[k]), lit_b[:ANCHOR_N],
+                                       m_star=float(ref["M_star"])) for k, T in transfer.items()}
         # the faint-end slope of the previous bin, for bins with too few galaxies to constrain it (z ~ 8)
-        fits_alpha_prev = ({k: fit_schechter(counts[k], forward(T, volume[k]), lit_b[:ANCHOR_N], m_star=float(ref["M_star"]),
-                                             alpha=alpha_prev[k]) for k, T in transfer.items()}
-                           if zbin in ALPHA_FROM_PREVIOUS_BIN else {})
+        fits_alpha_prev = ({k: fit_schechter(counts[k][fit_bins], forward(T, volume[k]), lit_b[:ANCHOR_N],
+                                             m_star=float(ref["M_star"]), alpha=alpha_prev[k])
+                            for k, T in transfer.items()} if zbin in ALPHA_FROM_PREVIOUS_BIN else {})
         alpha_prev = {k: f["alpha"] for k, f in fits_fixed.items()}
         fits_["Bouwens+21 bins only (fitter check)"] = fit_schechter(np.zeros(0), lambda ms, al: np.zeros(0), lit_b)
         # binned points: the counts over the best model's expected counts, times the best model
@@ -706,6 +710,9 @@ def plot_lf(results: list[dict], path: Path, key: str, area: float) -> None:
             ok = good & (nn > 0) & np.isfinite(ph) & (ph > 0)
             a.errorbar(M[ok], ph[ok], yerr=[(elo * sc)[ok], (ehi * sc)[ok]], fmt="o", color="k", mfc=mfc, ms=5,
                        label=f"this example: interloper-corrected, {lab}")
+        if "M_UV_limit_50pct_detection" in r:
+            a.axvline(r["M_UV_limit_50pct_detection"], c="0.4", lw=1.0, ls="-.",
+                      label="fit limit: 50% detection completeness")
         a.set_yscale("log")
         a.set_xlim(-23, -17.3)
         a.set_ylim(1e-6, 5e-2)
