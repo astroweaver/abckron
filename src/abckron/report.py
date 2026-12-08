@@ -336,6 +336,30 @@ td:not(:first-child){font-variant-numeric:tabular-nums}.scroll{overflow-x:auto}i
 figcaption{font:14px/1.5 system-ui,sans-serif;color:#5e5e68}"""
 
 
+def completeness_section(cfg: Any, model: Any, sets: list[Table], ss: list[Any], tots: dict[str, list[np.ndarray]],
+                         out: Path) -> list[str]:
+    """Completeness and magnitude transfer (abckron.completeness) for the field's sizes and a high-z size prior."""
+    from abckron.completeness import SizePrior, completeness_table, figure, summary, transfer_from_scored
+    parts = ["<h2>Completeness and magnitude transfer</h2>",
+             ("<p>Injections detected with S/N ≥ 5 in the color aperture, weighted to a size distribution and binned in "
+              "true magnitude and in the local depth factor at the injected position (the image's depth relative to "
+              "its reference value; larger is shallower). Transfer: median and 16–84% range of m_obs − m_true of "
+              "these injections. Other size priors: <code>abckron completeness</code>.</p>")]
+    rows = []
+    for name, prior, png in (("field sizes", SizePrior.field(cfg), "completeness_field.png"),
+                             ("high-z sizes", SizePrior(0.06, 0.25, 0.10), "completeness_hz.png")):
+        comp = completeness_table(sets, cfg, model.noise, prior)
+        trans = transfer_from_scored(ss, tots, cfg, prior)
+        figure(comp, trans, out / png, f"{name}: median r_e {prior.re27_arcsec:g}\" at 27 mag, {prior.sigma_dex:g} dex, "
+                                      f"point fraction {prior.point_frac:g}")
+        parts.append(f"<figure><img src='{png}' alt='completeness and magnitude transfer, {name}'></figure>")
+        for d, v in summary(comp).items():
+            rows.append([name, d, f"{v['m90']:.2f}", f"{v['m50']:.2f}", f"{v['min_n_eff']:.0f}"])
+    parts.append(_table(["Size prior", "Depth factor", "m90 (AB)", "m50 (AB)",
+                         "Fewest effective injections in a 0.25 mag bin with 5–95% completeness"], rows))
+    return parts
+
+
 def write_report(out_dir: str | Path, cfg: Any, model: Any, measured: Table, totals: Table,
                  sets: list[Table] | None = None) -> Path:
     """Write the diagnostic report (index.html and PNGs) into out_dir and return the page's path.
@@ -391,6 +415,7 @@ def write_report(out_dir: str | Path, cfg: Any, model: Any, measured: Table, tot
             parts += [("<figure><img src='size.png' alt='recovered flux of extended injections against size'>"
                        "<figcaption>Extended injections at true S/N 6–24: median ratio of estimated to true flux against "
                        f"true half-light radius (bins of {', '.join(str(n) for n in sz['n'])} injections).</figcaption></figure>")]
+        parts += completeness_section(cfg, model, sets, ss, tots, out)
         ex = pick_examples(model, ss, tots)
         if ex:
             fig_neighbors(ex, out / "neighbors.png")

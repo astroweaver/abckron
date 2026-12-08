@@ -116,7 +116,7 @@ class TrialContext:
     @classmethod
     def open(cls, cfg: Config, noise: NoiseModel) -> TrialContext:
         """Memory-map the four prepared images, read both PSFs (float64) and open the template library if set."""
-        images = {k: fits.getdata(cfg.image_path(k), memmap=True) for k in IMAGE_KEYS}
+        images = {k: fits.getdata(cfg.image_path(k), memmap=True)[cfg.images.slices] for k in IMAGE_KEYS}
         shapes = {k: v.shape for k, v in images.items()}
         if len(set(shapes.values())) != 1:
             raise ValueError(f"prepared images differ in shape: {shapes}")
@@ -393,7 +393,7 @@ def run_inject(cfg: Config, noise_path: str | Path, kind: str, n: int, seed: int
     if missing:
         raise FileNotFoundError(f"inject: missing input files {missing}")
     noise = load_noise(noise_path)
-    valid = np.asarray(fits.getdata(cfg.image_path("valid")))
+    valid = np.asarray(fits.getdata(cfg.image_path("valid"), memmap=True)[cfg.images.slices])
     design = design_for(kind, n, seed, valid, cfg)
     if kind == "T":
         from abckron.inject.templates import library_path
@@ -471,7 +471,7 @@ def find_reusable_injection(cfg: Config, noise: Any, kind: str, n: int, seed: in
     if not cands:
         return None
     nm = noise if isinstance(noise, NoiseModel) else load_noise(noise)
-    valid = np.asarray(fits.getdata(cfg.image_path("valid")))
+    valid = np.asarray(fits.getdata(cfg.image_path("valid"), memmap=True)[cfg.images.slices])
     design = design_for(kind, n, seed, valid, cfg)
     for path in reversed(cands):
         t = read_table(path)

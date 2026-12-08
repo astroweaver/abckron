@@ -242,18 +242,20 @@ def read_catalog(path: Path, columns: list[str]) -> dict[str, np.ndarray]:
 def catalog_pixels(cols: dict[str, np.ndarray], cfg: Config) -> tuple[np.ndarray, np.ndarray]:
     """Catalog positions in the zero-based pixels of the prepared images.
 
-    `[catalog] xy_offset` = [x0, y0]: catalog x, y minus the offset (the cutout origin in the mosaic);
-    "wcs": catalog ra, dec through the WCS of the Kron image.
+    `[catalog] xy_offset` = [x0, y0]: catalog x, y minus the offset (the cutout origin in the mosaic) and minus the
+    origin of `[images] section`; "wcs": catalog ra, dec through the WCS of the Kron image (of its section).
     """
     if isinstance(cfg.catalog.xy_offset, str):
         from abckron.images import image_wcs
 
-        w = image_wcs(cfg.image_path("kron"))
+        w = image_wcs(cfg.image_path("kron"), cfg.images.slices)
         if w is None:
             raise ValueError("[catalog] xy_offset = 'wcs' but the Kron image has no celestial WCS")
         cx, cy = w.all_world2pix(cols[CATALOG_RADEC[0]], cols[CATALOG_RADEC[1]], 0)
         return np.asarray(cx, float), np.asarray(cy, float)
     x0, y0 = cfg.catalog.xy_offset
+    if cfg.images.section:
+        x0, y0 = x0 + cfg.images.section[0], y0 + cfg.images.section[1]
     return np.asarray(cols[CATALOG_XY[0]], float) - x0, np.asarray(cols[CATALOG_XY[1]], float) - y0
 
 

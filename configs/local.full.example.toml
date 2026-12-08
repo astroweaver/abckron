@@ -1,0 +1,33 @@
+# Machine-local settings, merged over a field configuration with --local (fully documented version; the minimal one
+# is local.example.toml). Copy to configs/local_<field>.toml (gitignored), keep the keys you need and delete the rest.
+#
+# Any key of the field configuration can be overridden here; a local file holds the ones that depend on the machine.
+# Relative paths are relative to the directory of the main configuration file. Keys left out keep the main file's
+# values, so a local file never changes the method settings unless it names them.
+
+[images]
+dir = "/path/to/prepared"                 # directory of the prepared images (docs/inputs.md)
+kron = "matched_optavg.fits"              # file names inside dir; change them only if your files are named otherwise
+kron_err = "matched_opterr.fits"
+detect_sci = "optavg.fits"
+detect_err = "opterr.fits"
+valid = "valid_pixels.fits"
+psf_matched = "matched_psf.fits"
+psf_native = "native_effective_psf.fits"
+segmap_noise = "segmap.fits"
+
+[catalog]
+path = "/path/to/RELEASE_SUPER_CATALOG.fits"   # release catalog; "" without one
+
+[prepare]                                 # only for abckron prepare (images made from per-band mosaics)
+input_dir = "/path/to/band_images"        # directory of the per-band science and weight images
+input_pattern = "{band}_{kind}.fits"      # their file names; kind is "sci" or "wht"
+
+[kernel]
+path = ""                                 # frozen error kernel, only with [kernel] mode = "frozen" (EB-Kron)
+
+[inject.T]
+library = ""                              # real-galaxy template library (abckron templates), only for design T
+
+[pipeline]
+workers = 8                               # injection processes: at most the number of cores of this machine

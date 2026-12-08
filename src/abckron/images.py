@@ -23,15 +23,22 @@ log = logging.getLogger(__name__)
 PIXEL_SCALE_RTOL = 1e-3       # tolerance of the config pixel scale against the WCS
 
 
-def read_image(path: str | Path, dtype: type = np.float32) -> np.ndarray:
-    """First image HDU of a FITS file as a C-contiguous native-order array of `dtype`."""
-    return native(fits.getdata(Path(path)), dtype)
+def read_image(path: str | Path, dtype: type = np.float32, slices: tuple[slice, slice] | None = None) -> np.ndarray:
+    """First image HDU of a FITS file (or its `slices`) as a C-contiguous native-order array of `dtype`."""
+    data = fits.getdata(Path(path), memmap=True)
+    if slices is not None:
+        if slices[0].stop is not None and (slices[0].stop > data.shape[0] or slices[1].stop > data.shape[1]):
+            raise ValueError(f"[images] section {slices} leaves {Path(path).name} ({data.shape[1]} x {data.shape[0]} px)")
+        data = data[slices]
+    return native(data, dtype)
 
 
-def image_wcs(path: str | Path) -> WCS | None:
-    """Celestial WCS of a FITS image, or None if its header has none."""
+def image_wcs(path: str | Path, slices: tuple[slice, slice] | None = None) -> WCS | None:
+    """Celestial WCS of a FITS image (of its `slices`), or None if its header has none."""
     w = WCS(fits.getheader(Path(path)))
-    return w.celestial if w.has_celestial else None
+    if not w.has_celestial:
+        return None
+    return w.celestial[slices] if slices is not None and slices[0].stop is not None else w.celestial
 
 
 def check_pixel_scale(path: str | Path, pixel_scale_arcsec: float) -> None:
@@ -63,7 +70,7 @@ def load_images(cfg: Config, names: dict[str, type]) -> dict[str, np.ndarray]:
     out: dict[str, np.ndarray] = {}
     for name, dtype in names.items():
         path = cfg.image_path(name)
-        out[name] = read_image(path, dtype)
+        out[name] = read_image(path, dtype, cfg.images.slices)
         log.info("read %s: %s %s", name, path, out[name].shape)
     shapes = {k: v.shape for k, v in out.items()}
     if len(set(shapes.values())) > 1:

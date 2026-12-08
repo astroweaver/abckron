@@ -1,11 +1,8 @@
-# Machine-local paths, merged over a field config with --local. Copy to configs/local_<field>.toml
-# (gitignored) and fill in. Relative paths are relative to the main config file's directory.
+# Machine-local settings, merged over a field configuration with --local. Minimal version: copy to
+# configs/local_<field>.toml (gitignored) and fill in. Every key that can go here: local.full.example.toml.
 
 [images]
 dir = "/path/to/prepared"
 
 [catalog]
-path = "/path/to/RELEASE_SUPER_CATALOG.fits"
-
-[kernel]
-path = "/path/to/error_kernel.json"
+path = "/path/to/RELEASE_SUPER_CATALOG.fits"     # "" without a release catalog

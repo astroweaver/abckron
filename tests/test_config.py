@@ -1,6 +1,8 @@
 """Strict configuration loading, resolved dump and hash."""
 from __future__ import annotations
 
+import dataclasses
+
 import tomllib
 from pathlib import Path
 
@@ -74,8 +76,10 @@ def test_calibrate_placeholders(cfg_v3: Config) -> None:
 
 
 def test_defaults_are_v21(cfg_v21: Config) -> None:
-    assert cfg_v21.method == MethodConfig()
-    assert config_from_dict({}).method == cfg_v21.method
+    """The method defaults are v2.1's, except crowd_zeta_iso_crit (2.0 since 2026-12-08; v2.1 used 1.91)."""
+    v21_now = dataclasses.replace(cfg_v21.method, crowd_zeta_iso_crit=2.0)
+    assert v21_now == MethodConfig()
+    assert config_from_dict({}).method == v21_now
 
 
 @pytest.mark.parametrize("name", ["minerva_uds_lw_v21.toml", "minerva_uds_lw_v3.toml"])

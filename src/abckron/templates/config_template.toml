@@ -28,6 +28,7 @@ valid = "valid_pixels.fits"           # 1 on usable pixels
 psf_matched = "matched_psf.fits"      # PSF of the Kron image: growth curve
 psf_native = "native_effective_psf.fits"   # PSF of the detection image: injections
 segmap_noise = "segmap.fits"          # release segmentation: masks sources in the noise model
+section = []                          # [x0, y0, nx, ny]: use only this part of the images (zero-based pixels); [] all
 
 [catalog]                             # release catalog: selection of the prior rows and the emulation check
 path = ""                             # empty: no catalog (selected = finite depth)
@@ -80,7 +81,7 @@ max_aper_idx = 2                      # reference aperture capped at D048
 switch_max_snr = inf                  # EB-Kron: Kron-free rule for crowded sources at every S/N
 crowd_rules = ["d_seg", "zeta_iso", "mfrac_iso2"]   # EB-Kron: crowding rules of the Kron-free rule
 crowd_d_seg_pix = 8.0
-crowd_zeta_iso_crit = 1.91
+crowd_zeta_iso_crit = 2.0 
 crowd_mfrac_iso2_min = 0.05
 crowd_norm_radius_pix = 8.75          # zeta_iso in noise units of the D070 circle
 zeta_k_crit = "calibrate"             # 99th percentile of isolated G injections (MINERVA 1.8938)

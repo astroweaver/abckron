@@ -180,7 +180,8 @@ def build_field(name: str, cfg: Config, model: Any, measured: Table, t: TDesignC
     d, fl = build_inputs(measured, cfg, model.growth, model.noise, model.zeta_k_crit, 0.0)
     rk = np.asarray(measured["r_kron_circ"], float)
     xs, ys = np.asarray(measured["x"], float), np.asarray(measured["y"], float)
-    imgs = {k: fits.getdata(cfg.image_path(k), memmap=True) for k in ("detect_sci", "detect_err", "kron", "kron_err")}
+    imgs = {k: fits.getdata(cfg.image_path(k), memmap=True)[cfg.images.slices]
+            for k in ("detect_sci", "detect_err", "kron", "kron_err")}
     ny, nx = imgs["kron"].shape
     half = cutout_half(np.nan_to_num(rk, nan=0.0), t)
     sel = select_parents(d, fl, rk, t) & (xs >= half + 1) & (xs < nx - half - 2) & (ys >= half + 1) & (ys < ny - half - 2)

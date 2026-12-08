@@ -37,7 +37,8 @@ defaults filled in.
 |---|---|
 | `configs/minerva_uds_lw.toml` | ABC-Kron for MINERVA UDS NIRCam LW: `[method] estimator = "lookup"`, `max_aper_snr = 20`, the `[lookup]` defaults, `[pipeline] n_inject_R = 96000` |
 | template of `abckron init` | the same settings for a new field, with every key and a comment |
-| `configs/local.example.toml` | example of the machine-local paths file |
+| `configs/local.example.toml` | minimal machine-local file (image directory and catalog) |
+| `configs/local.full.example.toml` | every machine-dependent key of a local file, documented |
 | `tests/configs/` | the configurations used by the tests: EB-Kron v2.1, v2.1.1, v2.1.2 and v3 for MINERVA UDS LW |
 
 ## Keys
@@ -68,6 +69,7 @@ Prepared images on one pixel grid. File names are relative to `dir`, `dir` to th
 | `psf_matched` | `"matched_psf.fits"` | PSF of the Kron image: growth curve EE(r) and its normalization |
 | `psf_native` | `"native_effective_psf.fits"` | PSF of the detection image: rendering of injected sources |
 | `segmap_noise` | `"segmap.fits"` | release segmentation; masks sources in the empty-aperture noise model |
+| `section` | `[]` | `[x0, y0, nx, ny]`: use only this part of the images (zero-based pixels; positions in the output are relative to it). The measurements are those of a cutout: SEP's segmentation differs slightly from the whole image's, which changes the totals of individual sources within their errors (2000 x 2000 px of PRIMER-UDS: 6% of the sources by more than 10%). `[]`: the whole images |
 
 ### [catalog]
 
@@ -149,7 +151,7 @@ Definitions of u and v, the environment classes, the Kron-free rule, the halo gu
 | `switch_max_snr` | `20.0` | EB-Kron: the crowding rule drops the Kron measurement only for sources with u/su below this (`inf`: at every S/N) |
 | `crowd_rules` | `["d_seg", "zeta_iso", "mfrac_iso2"]` | EB-Kron: crowding rules, any of `d_seg`, `zeta_iso`, `mfrac_iso2` (a source is crowded if any rule fires) |
 | `crowd_d_seg_pix` | `8.0` | `d_seg` rule: another segment within this distance (pixels) |
-| `crowd_zeta_iso_crit` | `1.91` | `zeta_iso` rule: `zamp_iso` in noise units of the 0.70" circle above this |
+| `crowd_zeta_iso_crit` | `2.0` | `zeta_iso` rule: `zamp_iso` in noise units of the 0.70" circle above this |
 | `crowd_mfrac_iso2_min` | `0.05` | `mfrac_iso2` rule: masked fraction of the 2 r_iso circle at least this |
 | `crowd_norm_radius_pix` | `8.75` | radius of the circle whose noise is the unit of the `zeta_iso` rule (0.70" diameter) |
 | `zeta_k_crit` | `1.8938012839175369` | environment cut on zeta_K (number, or `"calibrate"`: percentile of isolated G injections) |

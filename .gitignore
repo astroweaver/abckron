@@ -8,6 +8,7 @@ local.toml
 configs/local*.toml
 tests/configs/local*.toml
 !configs/local.example.toml
+!configs/local.full.example.toml
 
 # python
 __pycache__/
@@ -30,3 +31,4 @@ examples/*/data/
 examples/*/*.log
 
 examples/primer_uds/primer-uds/
+examples/primer_uds/uv_lf_*/

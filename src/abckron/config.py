@@ -102,6 +102,19 @@ class ImagesConfig:
     psf_matched: str = "matched_psf.fits"
     psf_native: str = "native_effective_psf.fits"
     segmap_noise: str = "segmap.fits"
+    section: tuple[int, ...] = ()           # [x0, y0, nx, ny]: use only this part of the images (zero-based); () all
+
+    def __post_init__(self) -> None:
+        if self.section and (len(self.section) != 4 or min(self.section[:2]) < 0 or min(self.section[2:]) < 1):
+            raise ValueError("[images] section must be [] or [x0, y0, nx, ny] with x0, y0 >= 0 and nx, ny >= 1")
+
+    @property
+    def slices(self) -> tuple[slice, slice]:
+        """(rows, columns) of the section; the whole image without one."""
+        if not self.section:
+            return slice(None), slice(None)
+        x0, y0, nx, ny = self.section
+        return slice(y0, y0 + ny), slice(x0, x0 + nx)
 
 
 @dataclass(frozen=True)
@@ -223,7 +236,7 @@ class MethodConfig:
     switch_max_snr: float = 20.0             # Kron-free switch only below u/su
     crowd_rules: tuple[str, ...] = CROWD_RULES
     crowd_d_seg_pix: float = 8.0
-    crowd_zeta_iso_crit: float = 1.91
+    crowd_zeta_iso_crit: float = 2.0
     crowd_mfrac_iso2_min: float = 0.05
     crowd_norm_radius_pix: float = 8.75      # zeta_iso in noise units of this circle (D070)
     zeta_k_crit: float | str = 1.8938012839175369   # or "calibrate"
@@ -621,7 +634,7 @@ class PipelineConfig:
 # em_init = "mag_marginal"). A non-default value always enters the hash; [inject] stamp_half_pix changes the
 # zown of real sources and therefore real totals.
 HASH_OPTIONAL_SECTIONS = ("inject", "validate", "pipeline", "lookup", "prepare")
-HASH_OPTIONAL_KEYS = {"prior": ("beta_fit", "start_floor"), "method": ("env_isolated_nn_rk", "max_aper_snr", "ref_aper_iso_div",
+HASH_OPTIONAL_KEYS = {"images": ("section",), "prior": ("beta_fit", "start_floor"), "method": ("env_isolated_nn_rk", "max_aper_snr", "ref_aper_iso_div",
                                                                       "ref_aper_iso_scope", "estimator")}
 # Keys removed on 2026-12-06 with the shared-prior and injection-free calibration code (MINERVA UDS study
 # v06-v08, where that code is kept). Model files and resolved configs written before store them at these defaults:

@@ -201,7 +201,8 @@ totals = abckron.catalog_totals("configs/my-field.toml", model, local="configs/m
 applies it to a table measured with `abckron measure`.
 
 `examples/primer_uds/` is a complete example on public data: it downloads a section of the DJA PRIMER-UDS
-mosaics and runs `abckron run` on it (or the steps above).
+mosaics and runs `abckron run` on it (or the steps above). `examples/completeness/` derives completeness and
+magnitude transfer from the injections, for example for a z > 8 UV luminosity function.
 
 ## Output
 

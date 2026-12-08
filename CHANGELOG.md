@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- `abckron completeness`: completeness per true magnitude and local depth, and the magnitude transfer of SExtractor Kron
+  and ABC-Kron, from the injections weighted to a size prior (median r_e at 27 mag, r_e ~ L^beta, width, point
+  fraction) and optionally a Schechter or double power-law magnitude distribution; `InjectionSample` for
+  forward-modeled luminosity functions. The diagnostic report has a completeness section (field sizes and a high-z
+  size prior). Example: `examples/completeness/`.
+- `[images] section = [x0, y0, nx, ny]`: use only a part of the images (as a cutout; positions relative to it).
+- `[method] crowd_zeta_iso_crit` 2.0 (was 1.91; used by EB-Kron only, ABC-Kron totals unchanged).
+- `configs/local.example.toml` (minimal) and `configs/local.full.example.toml` (every machine-dependent key).
+
 ## 0.4.3 (2026-12-08)
 
 - Injections about 2x faster (R trials 17 instead of 37 ms in one process): the central pixels of a Sersic source

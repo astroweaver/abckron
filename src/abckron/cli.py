@@ -14,6 +14,7 @@ Commands:
                      [--kernel frozen:PATH|fit|gaussian] [--runs runs]       -> runs/calibrate/vNN
     abckron validate -c CONFIG.toml --model M.json [--model M2.json] --sets I1.fits I2.fits  -> runs/validate/vNN
     abckron run IMAGES_DIR [--catalog CAT.fits] [--out DIR]                 -> DIR/totals.fits, DIR/runs
+    abckron completeness -c CONFIG.toml --model M.json --sets R.fits --measured measured.fits [--re27 R] [--lf L] --out DIR
     abckron run -c CONFIG.toml [--use STEP=PATH] [--skip STEP] [--resume runs/run-all/vNN]  -> runs/run-all/vNN
     abckron plot-prior --model M.json [--real measured.fits] [--compare M2.json] --out FIG.png
     abckron build-model -c CONFIG.toml --noise N.json --kernel K.json --prior P.json --catalog real.fits --out M.json
@@ -299,6 +300,7 @@ def parser() -> argparse.ArgumentParser:
     # parsers and handlers that live in their modules
     from abckron.auto import add_run_parser
     from abckron.calibrate import add_calibrate_parser
+    from abckron.completeness import add_completeness_parser
     from abckron.inject.run import add_inject_parser
     from abckron.inject.templates import add_templates_parser
     from abckron.prepare import add_prepare_parser
@@ -315,6 +317,7 @@ def parser() -> argparse.ArgumentParser:
     add_report_parser(sub)
     add_pipeline_parsers(sub)
     add_run_parser(sub)
+    add_completeness_parser(sub)
     for p in sub.choices.values():          # -v also after the command (SUPPRESS: only set when given)
         p.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS, help="debug logging")
     return ap

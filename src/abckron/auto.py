@@ -157,7 +157,8 @@ def build_config(images: Path, out: Path, name: str, catalog: Path | None, bands
 def set_image_dependent(cfg: Config, depth_mag: float) -> Config:
     """Block size from the image size and the R magnitude range from the point-source depth."""
     from astropy.io import fits
-    ny, nx = fits.getheader(cfg.image_path("kron"))["NAXIS2"], fits.getheader(cfg.image_path("kron"))["NAXIS1"]
+    hdr = fits.getheader(cfg.image_path("kron"))
+    nx, ny = (cfg.images.section[2], cfg.images.section[3]) if cfg.images.section else (hdr["NAXIS1"], hdr["NAXIS2"])
     block = int(min(MAX_BLOCK_PIX, min(nx, ny) // 4 // 100 * 100))
     mag_hi = round(depth_mag + DEPTH_MARGIN_MAG, 1)
     log.info("image %d x %d px: block_pix %d; 5-sigma point-source depth %.2f AB -> [inject.R] mag up to %.1f",
