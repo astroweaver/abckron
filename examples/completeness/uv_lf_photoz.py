@@ -89,6 +89,35 @@ def poisson_interval(n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return n - lo, hi - n
 
 
+def fit_lf(counts: np.ndarray, T: np.ndarray, volume: float, z_mid: float, m_true: np.ndarray, anchor: Table,
+           start: np.ndarray) -> tuple[np.ndarray, np.ndarray, callable]:
+    """Schechter fit in observed magnitude: Poisson counts through the transfer matrix T, plus the anchor bins as
+    Poisson counts (N = (phi / sigma)^2 in the volume N / phi). Returns the best (log phi*, M*, alpha), random draws
+    in its 68% region (delta(-2 ln L) <= 3.53 for 3 parameters) and the model counts as a function of the parameters."""
+    a_n = (np.asarray(anchor["phi"]) / (0.5 * (np.asarray(anchor["phi_err_lo"]) + np.asarray(anchor["phi_err_hi"])))) ** 2
+    a_vol = a_n / np.asarray(anchor["phi"])
+
+    def expected(theta: np.ndarray) -> np.ndarray:
+        return (volume * schechter_mag(m_true - dm_k(z_mid), *theta) * 0.1) @ T
+
+    def neg2lnl(theta: np.ndarray) -> float:
+        mu = np.clip(expected(theta), 1e-12, None)
+        mu_a = np.clip(schechter_mag(np.asarray(anchor["M_UV"]), *theta) * a_vol, 1e-12, None)
+        return float(2 * np.sum(mu - counts * np.log(mu)) + 2 * np.sum(mu_a - a_n * np.log(mu_a)))
+    best = minimize(neg2lnl, start, method="Nelder-Mead", options={"xatol": 1e-4, "fatol": 1e-5, "maxiter": 4000})
+    rng = np.random.default_rng(1)
+    draws = best.x + rng.normal(0, [0.25, 0.4, 0.25], (20000, 3))
+    region = draws[np.array([neg2lnl(d) - best.fun <= 3.53 for d in draws])]
+    return best.x, region, expected
+
+
+def summarize(best: np.ndarray, region: np.ndarray) -> dict:
+    return {"log_phi_star": float(best[0]), "M_star": float(best[1]), "alpha": float(best[2]),
+            "log_phi_star_68": [float(region[:, 0].min()), float(region[:, 0].max())],
+            "M_star_68": [float(region[:, 1].min()), float(region[:, 1].max())],
+            "alpha_68": [float(region[:, 2].min()), float(region[:, 2].max())]}
+
+
 def select(st: dict, cfg, model, z_lo: float, z_hi: float, uv_band: str, z_quality: bool = False) -> tuple[Table, dict]:
     measured = read_table(st["measure"]["product"])
     totals = read_table(st["apply"]["product"])
@@ -140,6 +169,9 @@ def main() -> None:
                     help="also require the 16th and 84th redshift percentiles within 0.5 of the bin edges")
     ap.add_argument("--anchor-brighter", type=float, default=ANCHOR_BRIGHTER,
                     help=f"Bouwens+21 bins brighter than this M_UV are added to the likelihood (default {ANCHOR_BRIGHTER})")
+    ap.add_argument("--diagnostics", action="store_true",
+                    help="also fit: the transfer of the calibration set; SExtractor Kron totals with their own transfer; "
+                         "completeness without scatter; a wider redshift window")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -159,7 +191,8 @@ def main() -> None:
     area_sr = fits.getdata(cfg.image_path("valid")).sum() * (cfg.field.pixel_scale_arcsec * u.arcsec).to(u.rad).value ** 2
     volume = float((COSMO.comoving_volume(z_hi) - COSMO.comoving_volume(z_lo)).to(u.Mpc**3).value * area_sr / (4 * np.pi))
 
-    # size prior at the bin center, and the injections (validation set: completeness; calibration set: transfer)
+    # size prior at the bin center, and the validation injections: completeness and transfer. Not the calibration set:
+    # the lookup was trained on it, each injection finds itself among its neighbors, and its transfer is too narrow.
     kpc_per_arcsec = COSMO.kpc_proper_per_arcmin(z_mid).to(u.kpc / u.arcsec).value
     prior = SizePrior(R0_KPC / kpc_per_arcsec * 10 ** (-0.4 * BETA_L * (27.0 - (M0 + dm_k(z_mid)))), 0.25, 0.1, BETA_L)
     val = read_table(st["inject_R_val"]["product"])
@@ -183,39 +216,20 @@ def main() -> None:
     # 2. forward-model fit in observed LW magnitude, with the bright end anchored by the literature
     t_edges = np.round(np.arange(21.0, 31.21, 0.1), 2)
     o_edges = np.round(np.arange(24.0, 30.01, 0.25), 2)
-    inj = InjectionSample.from_sets([cal], cfg, model, measured)
-    T, _ = inj.transfer_matrix(prior, t_edges, o_edges, "abc_kron", SNR_CUT)
-    T = np.nan_to_num(T)
+    inj = InjectionSample.from_sets([val], cfg, model, measured)
+    T = np.nan_to_num(inj.transfer_matrix(prior, t_edges, o_edges, "abc_kron", SNR_CUT)[0])
     m_true = 0.5 * (t_edges[:-1] + t_edges[1:])
     counts, _ = np.histogram(sample["m_lw"], bins=o_edges)
     lit_b = Table.read(HERE / "literature" / f"uvlf_z{args.z}_bins.ecsv")
     lit_s = Table.read(HERE / "literature" / f"uvlf_z{args.z}_schechter.ecsv")
     anchor = lit_b[(lit_b["reference"] == ANCHOR) & ~lit_b["upper_limit"] & (lit_b["phi"] > 0)
                    & (lit_b["M_UV"] < args.anchor_brighter)]
-    a_n = (np.asarray(anchor["phi"]) / (0.5 * (np.asarray(anchor["phi_err_lo"]) + np.asarray(anchor["phi_err_hi"])))) ** 2
-    a_vol = a_n / np.asarray(anchor["phi"])         # equivalent volume x magnitude of each anchor bin (Mpc^3 mag)
-
-    def expected(theta: np.ndarray) -> np.ndarray:
-        log_phi, m_star, alpha = theta
-        return (volume * schechter_mag(m_true - dm_k(z_mid), log_phi, m_star, alpha) * 0.1) @ T
-
-    def neg2lnl(theta: np.ndarray) -> float:
-        mu = np.clip(expected(theta), 1e-12, None)
-        cash = 2 * np.sum(mu - counts * np.log(mu))
-        mu_a = np.clip(schechter_mag(np.asarray(anchor["M_UV"]), *theta) * a_vol, 1e-12, None)
-        return float(cash + 2 * np.sum(mu_a - a_n * np.log(mu_a)))
     start = np.array([lit_s["log_phi_star"][0], lit_s["M_star"][0], lit_s["alpha"][0]])
-    best = minimize(neg2lnl, start, method="Nelder-Mead", options={"xatol": 1e-4, "fatol": 1e-5, "maxiter": 4000})
-    rng = np.random.default_rng(1)                      # 68% region: random draws within delta(-2 ln L) <= 3.53 (3 dof)
-    draws = best.x + rng.normal(0, [0.25, 0.4, 0.25], (20000, 3))
-    ok = np.array([neg2lnl(d) - best.fun <= 3.53 for d in draws])
-    region = draws[ok]
-    fit = {"log_phi_star": float(best.x[0]), "M_star": float(best.x[1]), "alpha": float(best.x[2]),
-           "log_phi_star_68": [float(region[:, 0].min()), float(region[:, 0].max())],
-           "M_star_68": [float(region[:, 1].min()), float(region[:, 1].max())],
-           "alpha_68": [float(region[:, 2].min()), float(region[:, 2].max())],
-           "anchor": f"{ANCHOR} bins brighter than M_UV = {args.anchor_brighter:g}: "
-                     f"{', '.join(f'{m:.2f}' for m in anchor['M_UV'])}"}
+    best_x, region, expected = fit_lf(counts, T, volume, z_mid, m_true, anchor, start)
+    rng = np.random.default_rng(1)
+    fit = summarize(best_x, region) | {
+        "anchor": f"{ANCHOR} bins brighter than M_UV = {args.anchor_brighter:g}: "
+                  f"{', '.join(f'{m:.2f}' for m in anchor['M_UV'])}"}
 
     # 3. figure
     fig, (a, b) = plt.subplots(1, 2, figsize=(11.5, 4.6), gridspec_kw={"width_ratios": [1.35, 1]})
@@ -232,7 +246,7 @@ def main() -> None:
            label=f"{ANCHOR} bins used to anchor the fit (M_UV < {args.anchor_brighter:g})")
     curves = np.array([schechter_mag(mm, *p) for p in region[rng.choice(len(region), min(300, len(region)), False)]])
     a.fill_between(mm, curves.min(0), curves.max(0), color="#1d2bd8", alpha=0.18, lw=0, label="fit, 68% region")
-    a.plot(mm, schechter_mag(mm, *best.x), color="#1d2bd8", lw=1.8, label="this example: forward-model fit")
+    a.plot(mm, schechter_mag(mm, *best_x), color="#1d2bd8", lw=1.8, label="this example: forward-model fit")
     good, weak = (n > 0) & (c >= 0.5), (n > 0) & (c < 0.5)
     a.errorbar(mid[good], phi[good], yerr=[binned["phi_err_lo"][good], binned["phi_err_hi"][good]], fmt="o",
                color="k", ms=5, label="this example: N / (V dM C) per observed M_UV bin, C >= 50%")
@@ -252,8 +266,8 @@ def main() -> None:
     b.step(mo, sk_counts, where="mid", color="k", lw=1.2, ls="--", label="same galaxies, SExtractor Kron total (LW)")
     dja_counts, _ = np.histogram(sample["m_lw_dja"], bins=o_edges)
     b.step(mo, dja_counts, where="mid", color="0.55", lw=1.0, ls=":", label="same galaxies, DJA total (LW)")
-    b.step(mo, expected(best.x), where="mid", color="#1d2bd8", lw=1.4, label="forward model, best fit")
-    b.plot(m_true, volume * schechter_mag(m_true - dm_k(z_mid), *best.x) * 0.25, color="0.5", lw=1.0, ls="--",
+    b.step(mo, expected(best_x), where="mid", color="#1d2bd8", lw=1.4, label="forward model, best fit")
+    b.plot(m_true, volume * schechter_mag(m_true - dm_k(z_mid), *best_x) * 0.25, color="0.5", lw=1.0, ls="--",
            label="intrinsic (same fit)")
     b.set_xlim(24, 30)
     b.set_ylim(0, max(counts.max(), 1) * 1.8)
@@ -265,6 +279,30 @@ def main() -> None:
     plt.close(fig)
     result = {"redshift_bin": [z_lo, z_hi], "uv_band": zc["uv_band"], "selection": info, "volume_Mpc3": volume,
               "size_prior": {"re27_arcsec": prior.re27_arcsec, "R0_kpc": R0_KPC, "M0": M0, "beta": BETA_L}, "fit": fit}
+    if args.diagnostics:
+        diag = {"default: ABC-Kron, transfer of the validation set": fit}
+        inj_cal = InjectionSample.from_sets([cal], cfg, model, measured)
+        T_cal = np.nan_to_num(inj_cal.transfer_matrix(prior, t_edges, o_edges, "abc_kron", SNR_CUT)[0])
+        diag["ABC-Kron, transfer of the calibration set (self-matched)"] = summarize(
+            *fit_lf(counts, T_cal, volume, z_mid, m_true, anchor, start)[:2])
+        T_sk = np.nan_to_num(inj.transfer_matrix(prior, t_edges, o_edges, "sextractor_kron", SNR_CUT)[0])
+        sk_counts_fit, _ = np.histogram(sample["m_lw_sextractor_kron"], bins=o_edges)
+        diag["SExtractor Kron totals, their own transfer"] = summarize(
+            *fit_lf(sk_counts_fit, T_sk, volume, z_mid, m_true, anchor, start)[:2])
+        C = T.sum(1)
+        T_c = np.array([np.histogram([m], bins=o_edges)[0] * cc for m, cc in zip(m_true, C, strict=True)], float)
+        diag["ABC-Kron, completeness only (no scatter)"] = summarize(
+            *fit_lf(counts, T_c, volume, z_mid, m_true, anchor, start)[:2])
+        wide, winfo = select(st, cfg, model, z_lo - 0.5, z_hi + 0.5, zc["uv_band"], args.z_quality)
+        v_wide = float((COSMO.comoving_volume(z_hi + 0.5) - COSMO.comoving_volume(z_lo - 0.5)).to(u.Mpc**3).value
+                       * area_sr / (4 * np.pi))
+        w_counts, _ = np.histogram(wide["m_lw"], bins=o_edges)
+        diag[f"ABC-Kron, z_phot {z_lo - 0.5:g}-{z_hi + 0.5:g} ({winfo['n_selected']} galaxies)"] = summarize(
+            *fit_lf(w_counts, T, v_wide, z_mid, m_true, anchor, start)[:2])
+        result["diagnostics"] = diag
+        for k, v in diag.items():
+            logging.info("%-58s M* %.2f [%.2f, %.2f]  alpha %.2f [%.2f, %.2f]  log phi* %.2f", k, v["M_star"],
+                         *v["M_star_68"], v["alpha"], *v["alpha_68"], v["log_phi_star"])
     (args.out / f"uvlf_z{args.z}.json").write_text(json.dumps(result, indent=1))
     logging.info("UV LF z ~ %d: %s", args.z, json.dumps(result))
 

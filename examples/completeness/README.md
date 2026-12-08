@@ -189,10 +189,26 @@ observed counts against LW magnitude for the same galaxies with three totals (so
 Kron, i.e. Kron flux / EE at the Kron radius, floored at the aperture total; dotted: DJA, 0.5" aperture times DJA's
 aperture correction) and the forward model of the best fit.*
 
-The binned estimate follows Bouwens+21 and +22 down to M_UV = -17.75. The fit gives M* = -20.47 (68%: -20.85 to
--20.13), log phi* = -2.79 (-3.19 to -2.52) and alpha = -1.22 (-1.60 to -0.81), against M* = -20.93, alpha = -1.93 of
-Bouwens+21; anchored with all five Bouwens+21 bins brighter than -20.5 (`--anchor-brighter -20.5`), M* = -20.71 and
-alpha = -1.53.
+The binned estimate follows Bouwens+21 and +22 down to M_UV = -17.75. The fit gives M* = -20.45 (68%: -20.82 to
+-20.13), log phi* = -2.78 and alpha = -1.21 (-1.59 to -0.80), against M* = -20.93, alpha = -1.93 of Bouwens+21;
+anchored with all five Bouwens+21 bins brighter than -20.5 (`--anchor-brighter -20.5`), M* = -20.71 and
+alpha = -1.53. The transfer comes from the validation injections: the lookup was trained on the calibration set, where
+each injection finds itself among its neighbors.
+
+`--diagnostics` refits with variants of the model (M* and alpha; 68% ranges in brackets):
+
+| fit | M* | alpha |
+|---|---|---|
+| ABC-Kron totals, transfer of the validation injections (default) | -20.45 | -1.21 [-1.59, -0.80] |
+| ABC-Kron totals, transfer of the calibration injections | -20.47 | -1.22 |
+| SExtractor Kron totals, their own transfer | -20.36 | -1.06 [-1.47, -0.64] |
+| ABC-Kron totals, completeness only (no magnitude scatter) | -20.29 | -0.95 [-1.35, -0.53] |
+| ABC-Kron totals, 5.0 <= z_phot < 7.0 (234 galaxies) | -20.47 | -1.42 [-1.64, -1.20] |
+
+The transfer of ABC-Kron's own totals steepens the faint end (alpha -0.95 to -1.21), so its correction for magnitude
+scatter is not applied twice; SExtractor Kron totals with their own transfer agree within the errors. The faint end
+is set by the redshift selection: a wider z_phot window steepens alpha, and also adds far more galaxies than the
+doubled volume, from contamination by lower redshifts.
 Between M_UV = -21.5 and -20.5 the section's few bright galaxies lie above the literature and raise phi there.
 
 For the 57 galaxies, the SExtractor Kron total differs from ABC-Kron's by a median of -0.01 mag, with a tail to bright
