@@ -277,6 +277,14 @@ class InjectionSample:
             return k / n, n, k_p / n_p
 
 
+def depth_label(lo: float, hi: float, m5_ref: float | None) -> str:
+    """A range of the local depth factor (median noise within 10 px / median noise of the image) as 5-sigma point-source
+    depths: m5 = m5_ref - 2.5 log10(factor), m5_ref the depth at the median noise."""
+    if m5_ref is None:
+        return f"depth factor {lo:.2f}-{hi:.2f}"
+    return f"5\u03c3 {m5_ref - 2.5 * np.log10(hi):.1f}-{m5_ref - 2.5 * np.log10(lo):.1f} AB (factor {lo:.2f}-{hi:.2f})"
+
+
 def summary(comp: Table) -> dict[str, dict[str, float]]:
     """m90, m50 and the fewest effective injections in a 5-95% bin, for all depths and each depth bin."""
     out = {}
@@ -295,7 +303,7 @@ def summary(comp: Table) -> dict[str, dict[str, float]]:
     return out
 
 
-def figure(comp: Table, trans: Table, path: Path, title: str) -> None:
+def figure(comp: Table, trans: Table, path: Path, title: str, m5_ref: float | None = None) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -306,7 +314,7 @@ def figure(comp: Table, trans: Table, path: Path, title: str) -> None:
     for k, (lo, hi) in enumerate(ranges):
         s = (comp["depth_lo"] == lo) & (comp["depth_hi"] == hi)
         mid = 0.5 * (comp["mag_lo"][s] + comp["mag_hi"][s])
-        label = "all depths" if k == 0 else f"depth factor {lo:.2f}-{hi:.2f}"
+        label = "all depths" if k == 0 else depth_label(lo, hi, m5_ref)
         a1.plot(mid, comp["completeness"][s], lw=2.0 if k == 0 else 1.2, color="k" if k == 0 else f"C{k}", label=label)
     a1.set_xlabel("true total magnitude (AB)")
     a1.set_ylabel(f"completeness (S/N >= {comp.meta.get('snr_cut', 5):g})")
@@ -350,11 +358,14 @@ def run_completeness(cfg: Config, model_path: Path, set_paths: list[Path], measu
     trans = transfer_table(tables, cfg, model, read_table(measured_path), prior, snr_cut, lf=lf)
     comp.write(out_dir / "completeness.ecsv", overwrite=False)
     trans.write(out_dir / "transfer.ecsv", overwrite=False)
+    from abckron.auto import point_source_depth
+    m5_ref = point_source_depth(cfg, model.noise)
     figure(comp, trans, out_dir / "completeness.png",
            f"{cfg.field.name}: median r_e {prior.re27_arcsec:g}\" at 27 mag, {prior.sigma_dex:g} dex, "
-           f"point fraction {prior.point_frac:g}")
+           f"point fraction {prior.point_frac:g}", m5_ref)
     by_depth = summary(comp)
     (out_dir / "completeness.json").write_text(json.dumps({"prior": dataclasses.asdict(prior), "snr_cut": snr_cut,
+                                                           "depth_5sigma_ab_at_factor_1": m5_ref,
                                                            "lf": None if lf is None else dataclasses.asdict(lf),
                                                            "depth_factor": by_depth}, indent=1))
     for d, v in by_depth.items():

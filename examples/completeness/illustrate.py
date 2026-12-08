@@ -24,7 +24,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.optimize import minimize
 
-from abckron.completeness import InjectionSample, MagnitudeLF, SizePrior, completeness_table
+from abckron.auto import point_source_depth
+from abckron.completeness import InjectionSample, MagnitudeLF, SizePrior, completeness_table, depth_label
 from abckron.config import load_config
 from abckron.io import read_table
 from abckron.model import EBModel
@@ -121,7 +122,8 @@ def fig_curves(s: InjectionSample, table, cfg, model, path: Path) -> None:
     for k, (lo, hi) in enumerate([(lo_all, hi_all)] + [r for r in ranges if r != (lo_all, hi_all)]):
         q = (comp["depth_lo"] == lo) & (comp["depth_hi"] == hi)
         b.plot(0.5 * (comp["mag_lo"][q] + comp["mag_hi"][q]), comp["completeness"][q], lw=2 if k == 0 else 1.2,
-               color="k" if k == 0 else f"C{k}", label="all depths" if k == 0 else f"depth factor {lo:.2f}-{hi:.2f}")
+               color="k" if k == 0 else f"C{k}",
+               label="all depths" if k == 0 else depth_label(lo, hi, point_source_depth(cfg, model.noise)))
     b.set_xlabel("true total magnitude (AB)")
     b.set_title("z = 10 size prior", fontsize=9)
     b.legend(fontsize=7.5, frameon=False, loc="lower left")

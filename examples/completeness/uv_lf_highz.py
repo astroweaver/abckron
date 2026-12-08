@@ -31,6 +31,7 @@ import astropy.units as u
 import numpy as np
 from astropy.cosmology import Planck18
 
+from abckron.auto import point_source_depth
 from abckron.completeness import (InjectionSample, MagnitudeLF, SizePrior, completeness_table, figure, summary,
                                   transfer_from_scored)
 from abckron.config import load_config
@@ -96,7 +97,8 @@ def main() -> None:
     comp.write(args.out / "completeness.ecsv", overwrite=True)
     trans.write(args.out / "transfer.ecsv", overwrite=True)
     forward.write(args.out / "observed_fraction.ecsv", overwrite=True)
-    figure(comp, trans, args.out / "completeness.png", f"z = {Z:g}: median r_e {re27:.3f}\" at 27 mag, r_e ~ L^{BETA:g}")
+    figure(comp, trans, args.out / "completeness.png", f"z = {Z:g}: median r_e {re27:.3f}\" at 27 mag, r_e ~ L^{BETA:g}",
+           point_source_depth(cfg, model.noise))
     (args.out / "summary.json").write_text(json.dumps({"z": Z, "re27_arcsec": re27, "m_star_app": lf.m_star,
                                                        "completeness": summary(comp)}, indent=1))
     logging.info("written to %s", args.out)

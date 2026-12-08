@@ -19,8 +19,10 @@ The injections of `abckron run` give, for any assumed population of sizes and ma
 
 - the completeness C(m_true, depth): the fraction of injected sources that are detected (not pre-existing, not
   absorbed by a brighter source) with S/N >= 5 (or another cut) in the catalog color aperture, per bin of true total
-  magnitude and of the local depth factor (the image's noise at the injected position relative to its reference
-  value; larger is shallower);
+  magnitude and of the local depth at the injected position. The local depth factor is the median noise of the error
+  image within 10 pixels divided by its median over the image (1: median depth; 2: twice the noise); the tables and
+  figures also give it as the 5-sigma point-source depth in the 0.20" aperture, m5 = m5(1) - 2.5 log10(factor), with
+  m5(1) from the noise model (28.97 AB for the PRIMER-UDS section, 29.26 AB for MINERVA UDS LW);
 - the magnitude transfer P(m_obs | m_true): the median and 16-84% range of m_obs - m_true of those sources, for
   SExtractor Kron and for ABC-Kron, per bin of true magnitude, and of m_true - m_obs per bin of observed magnitude;
 - the observed magnitude distribution of a model luminosity function, by reweighting the injections
@@ -39,8 +41,8 @@ lost first: the size relation assumed for a sample sets its completeness as much
 
 ![completeness curves](images/completeness_curves.png)
 
-*Left: completeness at fixed size. Right: for the z = 10 size relation, over the whole section and per third of the
-depth range (local depth factor: larger is shallower).*
+*Left: completeness at fixed size. Right: for the z = 10 size relation, over the whole section and for the deepest,
+middle and shallowest third of the injections, labeled by their local 5-sigma point-source depth.*
 
 ![transfer matrix](images/transfer_matrix.png)
 
@@ -191,6 +193,6 @@ is the number of unweighted injections with the same statistical power, and it i
 the injected sizes. `completeness.json` gives the
 fewest effective injections n_eff = (sum w)^2 / sum w^2 in a 0.25 mag bin where the completeness is between 5 and
 95%; the error of C is sqrt(C (1 - C) / n_eff). For the 192,000 R injections of MINERVA UDS LW, a median r_e of 0.06"
-at 27 mag keeps n_eff >= 112 per bin in each third of the depth range (error of C <= 0.02); a median of 0.04" gives
-n_eff >= 51 (<= 0.035). For priors more compact than about 0.05", inject an R set drawn around smaller sizes
+at 27 mag keeps n_eff >= 112 per bin in each third of the injections ordered by local depth (5-sigma point-source
+depth 30.1-30.2, 29.0-30.1 and 28.4-29.0 AB; error of C <= 0.02); a median of 0.04" gives n_eff >= 51 (<= 0.035). For priors more compact than about 0.05", inject an R set drawn around smaller sizes
 (`[inject.R] re_at_pivot_arcsec`) and pass that set with its configuration.
