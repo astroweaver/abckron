@@ -415,6 +415,14 @@ def main() -> None:
         M_true = m_inj - color - dm_k(z_a)
         wp = prior_weights(inj, cfg, size_prior(z_mid))
         w = np.where(np.isfinite(wp), wp, 0.0)
+        # detection completeness (S/N >= 5, no catalog fraction, no photo-z selection) per true M_UV, true z in the bin,
+        # and the M_UV bin edge brighter than the 50% point: counts are quoted brighter than this
+        in_bin_z = (z_a >= z_lo) & (z_a < z_hi)
+        num_d, _ = np.histogram(M_true[in_bin_z], bins=M_EDGES, weights=(w * detected)[in_bin_z])
+        den_d, _ = np.histogram(M_true[in_bin_z], bins=M_EDGES, weights=w[in_bin_z])
+        c_det = ratio(num_d, den_d)
+        below = np.flatnonzero(np.isfinite(c_det) & (c_det < 0.5))
+        m50_edge = float(M_EDGES[below[0]]) if below.size else float(M_EDGES[-1])
 
         # completeness volume: true z in the bin (set A), detected, in the DJA catalog, and selected
         zin = (Z_CELLS[:-1] >= z_lo - 1e-9) & (Z_CELLS[1:] <= z_hi + 1e-9)
@@ -556,7 +564,8 @@ def main() -> None:
              "m_lw": m_mid.tolist(), "budget": budget, "phi": {k: v.tolist() for k, v in phi.items()},
              "phi_bouwens21": phi_ref.tolist(), "faint_end_dex_vs_bouwens21": dex, "schechter": fits_,
              "schechter_mstar_fixed": fits_fixed, "schechter_alpha_of_previous_bin": fits_alpha_prev,
-             "model": model, "volume_Mpc3": volume,
+             "model": model, "volume_Mpc3": volume, "detection_completeness": c_det.tolist(),
+             "M_UV_limit_50pct_detection": m50_edge,
              "color_lw_minus_uv": {"data": color, "set_a_library": color_lib},
              "bouwens21_published": {"log_phi_star": float(ref["log_phi_star"]), "M_star": float(ref["M_star"]),
                                      "alpha": float(ref["alpha"])}}

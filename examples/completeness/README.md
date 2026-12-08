@@ -244,23 +244,23 @@ Results:
 
 | | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
-| raw (selected + contaminants) | 37 | 28 | 8 |
-| contaminants | 4.3 | 4.3 | 1.6 |
-| selected | 32.7 | 23.7 | 6.4 |
-| selected galaxies expected (Bouwens+21 x completeness) | 25.6 | 13.1 | 1.8 |
+| M_UV limit (50% detection completeness) | -18.0 | -18.5 | -19.0 |
+| raw (selected + contaminants) | 36 | 25 | 4 |
+| contaminants | 3.9 | 3.6 | 0.9 |
+| selected | 32.1 | 21.4 | 3.1 |
+| selected galaxies expected (Bouwens+21 x completeness) | 25.2 | 12.2 | 1.6 |
 | photo-z completeness at M_UV = -20.25 / -19.25 / -18.25 | 0.84 / 0.56 / 0.19 | 0.88 / 0.62 / 0.15 | 0.67 / 0.23 / 0.00 |
 | alpha | -1.84 [-2.03, -1.66] | -2.16 [-2.37, -1.95] | -2.16, fixed |
 | log phi* (Mpc^-3) | -3.16 | -3.50 | -3.92 [-4.02, -3.82] |
-| selected - contaminants / Bouwens+21 x completeness, M_UV < -19 | 24.3 / 17.2 | 7.3 / 8.2 | 5.9 / 1.8 |
 | Bouwens+21: alpha, log phi* | -1.93, -3.29 | -2.06, -3.72 | -2.23, -4.05 |
 
-The photo-z completeness is the fraction of detected galaxies in the DJA catalog with true z in the bin that the
-selection keeps. The last-but-one row counts galaxies brighter than m_LW = 27.5 (z ~ 6 and 7) and 28.5 (z ~ 8).
+The counts are those brighter than the M_UV limit, where the detection completeness (S/N >= 5, without the photo-z
+selection) is at least 50%. The photo-z completeness is the fraction of detected galaxies in the DJA catalog with true
+z in the bin that the selection keeps.
 
 - z ~ 6: slope and normalization agree with Bouwens+21 (alpha -1.84 against -1.93).
-- z ~ 7: the slope agrees (-2.16 against -2.06). Brighter than M_UV ~ -19 the counts agree with
-  Bouwens+21 (7.3 against 8.2); the higher phi* comes from fainter galaxies.
-- z ~ 8: 8 galaxies; the slope is not constrained.
+- z ~ 7: the slope agrees (-2.16 against -2.06); the counts are 1.75 times the Bouwens+21 expectation.
+- z ~ 8: 4 galaxies brighter than the limit; the slope is not constrained.
 
 Caveats:
 
