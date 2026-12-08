@@ -193,13 +193,15 @@ galaxy with P = 0.4 counts 0.4. There is no further correction to these sums: th
 bin has outside the bin is not added back, and the tails of galaxies outside the bin are not removed. For calibrated
 p(z) the two cancel on average and the sum estimates the true number; without a prior the p(z) are not calibrated.
 Galaxies with z_phot < z_lo - 1 are rejected (their P is set to 0), because many faint lower-redshift galaxies have
-a small p(z) tail into the bin. M*, alpha and phi* are free; the fit uses the observed LW bins brighter than the
-limit (m_LW = 28.55, 28.40, 28.30).
+a small p(z) tail into the bin. M*, alpha and phi* are free; the fit and the counts below use the observed LW bins
+brighter than the limit (m_LW = 28.55, 28.40, 28.30). The expected counts include no photo-z selection, unlike those
+of section 2.
 
 | | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
-| summed P(z) | 67.9 | 43.0 | 18.0 |
-| Bouwens+21 through the same transfer | 77.5 | 28.1 | 7.2 |
+| M_UV limit (50% detection completeness) | -18.0 | -18.5 | -19.0 |
+| summed P(z) | 57.9 | 32.1 | 10.0 |
+| expected: Bouwens+21 x detection completeness x catalog fraction (no photo-z selection) | 66.0 | 19.1 | 4.5 |
 | alpha | -1.59 [-2.02, -1.17] | -1.91 [-2.33, -1.33] | -2.56 [-3.04, -1.95] |
 | M*, log phi* (Mpc^-3) | -20.70, -3.00 | -20.85, -3.22 | -20.87, -3.88 |
 | Bouwens+21: alpha, M*, log phi* | -1.93, -20.93, -3.29 | -2.06, -21.15, -3.72 | -2.23, -20.93, -4.05 |
