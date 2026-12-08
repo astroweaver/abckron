@@ -113,12 +113,12 @@ Kron), 0.19% and 1.59% (ABC-Kron).*
 ABC-Kron underestimates more often: 1.95% of its totals at S/N >= 7 are more than 2 times too low, against 0.33% for
 the SExtractor Kron total.
 
-![tot_cor of a real catalog against S/N, aperpy v1.2 and ABC-Kron](docs/images/totcor_minerva.png)
+![tot_cor of the UNCOVER catalog against S/N, aperpy v1.2, aperpy v1.4 and ABC-Kron](docs/images/totcor_uncover.png)
 
-*Figure 4. The correction on a real catalog: tot_cor (total / color-aperture flux) of the MINERVA UDS v1.2 LW SUPER
-catalog in a 5' x 5' region against the S/N in the color aperture, from aperpy v1.2 (left) and ABC-Kron (right,
-tot_cor_abc); gray: sources; lines: running median, 84th and 97.5th percentile. At S/N >= 5, 16.0% of the sources
-have tot_cor > 5 in the catalog and 3.4% with ABC-Kron.*
+*Figure 4. The correction on a real catalog: tot_cor (total / color-aperture flux) against the S/N in the color
+aperture for the sources of the UNCOVER LW cutout matched to the release catalog, from aperpy v1.2, aperpy v1.4 and
+ABC-Kron (tot_cor_abc). Gray: sources; lines: running median, 84th and 97.5th percentile; dotted: tot_cor = 5 and 10.
+At S/N >= 5, tot_cor > 5 for 15.2% (aperpy v1.2), 11.1% (aperpy v1.4) and 0.4% (ABC-Kron) of the sources.*
 
 ## Limitations
 
