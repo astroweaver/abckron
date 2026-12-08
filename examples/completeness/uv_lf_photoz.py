@@ -289,6 +289,8 @@ def run_redshift(zbin: int, det: Table, injections: dict, cfg, model, area_sr: f
     fit = summarize(best_x, region) | {"anchor": f"{ANCHOR} bins at M_UV = {', '.join(f'{m:.2f}' for m in anchor['M_UV'])}"}
     res = {"z": zbin, "z_lo": z_lo, "z_hi": z_hi, "uv_band": zc["uv_band"], "volume_Mpc3": volume, "color_lw_minus_uv": color,
            "m50_detection_lw": m50, "fit_limit_M_UV": M_lim, "fit_limit_m_lw": m_lim,
+           "n_sample_fit_range": float(counts[O_EDGES[1:] <= m_lim + 1e-9].sum()),
+           f"n_expected_{ANCHOR}_fit_range": float(ref_counts[O_EDGES[1:] <= m_lim + 1e-9].sum()),
            "n_sample": float(w.sum()), f"n_expected_{ANCHOR}": float(ref_counts.sum()),
            "size_prior": {"re27_arcsec": prior.re27_arcsec, "R0_kpc": R0_KPC, "M0": M0, "beta": BETA_L}, "fit": fit}
 
@@ -377,8 +379,8 @@ def plot_all(results: list[dict], area_arcmin2: float, how: str, path: Path) -> 
         b.set_xlabel("LW magnitude (AB): observed, or true for the intrinsic curve")
         b.set_ylabel("galaxies per 0.25 mag" + (" (summed P(z))" if how == "pz" else ""))
         b.legend(fontsize=6.5, frameon=False, loc="upper left")
-        b.set_title(f"N = {r['n_sample']:.0f} in {area_arcmin2:.1f} arcmin^2; {ANCHOR} predicts "
-                    f"{r[f'n_expected_{ANCHOR}']:.0f}", fontsize=9)
+        b.set_title(f"brighter than the fit limit: N = {r['n_sample_fit_range']:.0f} in {area_arcmin2:.1f} arcmin^2; "
+                    f"{ANCHOR} x C x f: {r[f'n_expected_{ANCHOR}_fit_range']:.0f}", fontsize=9)
     fig.tight_layout()
     fig.savefig(path, dpi=120)
     plt.close(fig)
