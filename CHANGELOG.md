@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-08)
 
 - `abckron completeness`: completeness per true magnitude and local depth, and the magnitude transfer of SExtractor Kron
   and ABC-Kron, from the injections weighted to a size prior (median r_e at 27 mag, r_e ~ L^beta, width, point
@@ -17,6 +17,11 @@
   (`uv_lf_photoz.py`: detection completeness and ABC-Kron's transfer, DJA's P(z) weights and catalog fraction, the
   bright end anchored by Bouwens+21, literature comparison). `configs/dja_primer_uds_lw.toml`: the configuration of
   the DJA example.
+- `abckron.selection`: photometric-redshift selection function of the injections (SEDs of real galaxies from the
+  survey's eazy-py fit, per-band fluxes with the local catalog errors, one eazy-py run; S(M_UV, z), V_eff and the
+  contamination by lower redshifts). Needs eazy-py (imported only there). Example:
+  `examples/completeness/uv_lf_selection.py`. The summed-P(z) example drops galaxies whose p(z) peak lies below
+  z_lo - 1 (`--low-z-cut`).
 
 ## 0.4.3 (2026-12-08)
 
