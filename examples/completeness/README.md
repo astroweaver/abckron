@@ -183,7 +183,9 @@ observed counts fall below the forward model fainter than 28 mag because the pho
 in the model: at 28.0-28.5 mag, 30 detections have 6.5 <= z_phot < 7.5 but only 4 pass the z_16 and z_84 cuts. A
 full analysis multiplies the transfer matrix by the selection function of the redshift cuts (from injections with
 model SEDs in every band) and integrates over redshift within the bin; one 6 arcmin^2 field also has a large cosmic
-variance.
+variance. The section is too small for the bright end: with the Bouwens+21 LF its 13,600 Mpc^3 hold 0.4 galaxies
+brighter than M* = -21.15 and 3.3 brighter than -20 (the brightest selected galaxy has M_UV ~ -20.7), so M* is fixed in
+the fit; about 170 arcmin^2 (most of PRIMER-UDS, or a MINERVA field) would hold ten galaxies brighter than M*.
 
 ## Coverage
 
