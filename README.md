@@ -1,11 +1,11 @@
-# abckron
+# ABC-Kron
 
 Total fluxes of sources in JWST NIRCam catalogs, estimated by approximate Bayesian computation (ABC) with
 local-linear regression adjustment ([Beaumont, Zhang & Balding 2002, Genetics 162,
-2025](https://doi.org/10.1093/genetics/162.4.2025)) on artificial sources injected into the same image. The method
-is called ABC-Kron. The injections are simulations from the source population of the field; eight measurements of
-each source serve as summary statistics; the 100 injections nearest to a source in these measurements form the
-accepted sample, which a local-linear regression adjusts to the measurements of the source.
+2025](https://doi.org/10.1093/genetics/162.4.2025)) on artificial sources injected into the same image. The
+injections are simulations from the source population of the field; eight measurements of each source serve as
+summary statistics; the 100 injections nearest to a source in these measurements form the accepted sample, which a
+local-linear regression adjusts to the measurements of the source.
 
 Regressing the true flux on the measurements over a simulated population estimates the posterior median under that
 population, so that flux boosting by noise, light from neighbors and light missed in the outskirts of extended
