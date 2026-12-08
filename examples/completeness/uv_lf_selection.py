@@ -81,11 +81,14 @@ M_LW_EDGES = np.arange(24.0, 30.01, 0.5)
 CATALOG_EDGES = np.round(np.arange(24.0, 30.01, 0.25), 2)
 DONOR_SNR = 15.0                # set B: donor SEDs from sources with LW S/N >= 3 x the detection cut
 CLASS_EDGES = (0.0, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5)   # redshift classes of the migration matrix; 5.5-6.5 ... are the bins
-SELECTIONS = {"zphot_p50": "z_phot in bin, P(z in bin) >= 0.5", "zphot": "z_phot in bin"}  # data and injections
-SELECTION_KEY = {"z_phot in bin and P >= 0.5, full selection": "zphot_p50", "z_phot in bin, full selection": "zphot"}
-SELECTIONS_LABEL = {"z_phot in bin and P >= 0.5, full selection": "z_phot in bin, P >= 0.5", "z_phot in bin, full selection": "z_phot in bin"}
-METHODS = {"z_phot in bin and P >= 0.5, full selection": ("k", "o", "k"),                                   # color, marker, face color
-           "z_phot in bin, full selection": ("#1d2bd8", "D", "none"),
+SELECTIONS = {"zphot_plow": "z_phot in bin, P(z < z_lo) < 0.16",     # the same for data and injections
+              "zphot_p50": "z_phot in bin, P(z in bin) >= 0.5", "zphot": "z_phot in bin"}
+FULL_KEY = {"zphot_plow": "z_phot in bin and P(z < z_lo) < 0.16, full selection", "zphot_p50": "z_phot in bin and P >= 0.5, full selection", "zphot": "z_phot in bin, full selection"}
+SELECTION_KEY = {v: k for k, v in FULL_KEY.items()}
+SELECTIONS_LABEL = {FULL_KEY[k]: v for k, v in SELECTIONS.items()}
+PRIMARY = "z_phot in bin and P(z < z_lo) < 0.16, full selection"
+METHODS = {PRIMARY: ("k", "o", "k"),                                       # color, marker, face color
+           "z_phot in bin and P >= 0.5, full selection": ("#1d2bd8", "D", "none"),
            "summed P(z), detection only (short cut)": ("#d1495b", "s", "none")}
 
 
@@ -93,25 +96,57 @@ def estimator_weights(p_class: np.ndarray, z_peak: np.ndarray) -> dict[str, np.n
     """Weight of each source in each redshift class (columns, CLASS_EDGES), for each estimator.
 
     zphot: 1 if z_phot (DJA's z_phot = z_ml, the p(z) peak without prior) lies in the class; each galaxy counts
-    once. zphot_p50: the same, and P(z in class) >= 0.5 (a quality cut against broad and double-peaked p(z)). pzcut (the short cut of uv_lf_photoz.py): P(z in class), 0 if z_phot lies more than 1 below the class.
+    once. zphot_plow: the same, and P(z < lower edge of the class) < 0.16 (a cut against the low-redshift tail).
+    zphot_p50: z_phot in the class and P(z in class) >= 0.5. pzcut (the short cut of uv_lf_photoz.py): P(z in
+    class), 0 if z_phot lies more than 1 below the class.
     """
     lo, hi = np.asarray(CLASS_EDGES[:-1]), np.asarray(CLASS_EDGES[1:])
     zphot = ((z_peak[:, None] >= lo[None, :]) & (z_peak[:, None] < hi[None, :])).astype(float)
-    return {"zphot": zphot, "zphot_p50": zphot * (p_class >= 0.5),
+    p_below = np.cumsum(p_class, 1) - p_class                    # P(z < lower edge of the class)
+    return {"zphot": zphot, "zphot_p50": zphot * (p_class >= 0.5), "zphot_plow": zphot * (p_below < 0.16),
             "pzcut": p_class * (z_peak[:, None] >= lo[None, :] - 1.0)}
 
 
+def solve_migration(w_inj: np.ndarray, true_class: np.ndarray, k_inj: np.ndarray, w_real: np.ndarray,
+                    k_real: np.ndarray, n_mag: int, nc: int) -> dict[str, np.ndarray]:
+    """Migration matrix and true class counts per LW magnitude bin.
+
+    Args:
+        w_inj: weights of the detected injections in each observed redshift class (rows: injections).
+        true_class: true redshift class of each injection (-1: not used).
+        k_inj, k_real: LW magnitude bin of each injection and of each real galaxy.
+        w_real: weights of the real galaxies in each observed class.
+        n_mag, nc: numbers of magnitude bins and of classes.
+
+    Returns:
+        T (n_mag, nc observed, nc true), the true class counts n_true (NNLS of n_obs = T n_true with Poisson weights)
+        and the observed class counts n_obs.
+    """
+    T = np.zeros((n_mag, nc, nc))
+    n_true, n_obs = np.zeros((n_mag, nc)), np.zeros((n_mag, nc))
+    for im in range(n_mag):
+        n_obs[im] = np.sum(w_real[k_real == im], 0)
+        for i in range(nc):
+            rows = (k_inj == im) & (true_class == i)
+            T[im, :, i] = w_inj[rows].mean(0) if rows.sum() >= 10 else 0.0
+        if n_obs[im].sum() > 0:
+            sig = np.sqrt(np.maximum(n_obs[im], 1.0))
+            n_true[im] = nnls(T[im] / sig[:, None], n_obs[im] / sig)[0]
+    return {"T": T, "n_true": n_true, "n_obs": n_obs}
+
+
 def fit_schechter(counts: np.ndarray, expected: Callable[[float, float], np.ndarray], anchor: Table,
-                  m_star: float | None = None) -> dict[str, float | list[float]]:
+                  m_star: float | None = None, alpha: float | None = None) -> dict[str, float | list[float]]:
     """Schechter fit by Poisson (Cash) likelihood: the counts per observed M_UV bin against the model's expected
     counts, plus the anchor bins (N = (phi / sigma)^2 in the volume N / phi). ``expected(M*, alpha)`` returns the
     expected counts for phi* = 1 Mpc^-3 mag^-1; phi* is maximized analytically on an (M*, alpha) grid. 68% ranges
-    from Delta(-2 ln L) <= 3.53 (three parameters), or <= 2.30 with M* fixed to ``m_star``."""
+    from Delta(-2 ln L) <= 3.53 (three parameters), <= 2.30 with M* fixed to ``m_star``, and for phi* alone <= 1
+    with alpha also fixed to ``alpha``."""
     a_n = (np.asarray(anchor["phi"]) / (0.5 * (np.asarray(anchor["phi_err_lo"]) + np.asarray(anchor["phi_err_hi"])))) ** 2
     a_v = a_n / np.asarray(anchor["phi"])
     n = np.r_[counts, a_n]
     ms_grid = np.arange(-22.5, -19.49, 0.02) if m_star is None else np.array([m_star])
-    al_grid = np.arange(-3.0, -0.99, 0.01)
+    al_grid = np.arange(-3.0, -0.99, 0.01) if alpha is None else np.array([alpha])
     best, chi, lphi = None, np.full((len(ms_grid), len(al_grid)), np.inf), np.zeros((len(ms_grid), len(al_grid)))
     for i, ms in enumerate(ms_grid):
         for j, al in enumerate(al_grid):
@@ -122,6 +157,14 @@ def fit_schechter(counts: np.ndarray, expected: Callable[[float, float], np.ndar
             lphi[i, j] = np.log10(phis)
             if best is None or chi[i, j] < best[0]:
                 best = (chi[i, j], np.log10(phis), ms, al)
+    if m_star is not None and alpha is not None:          # phi* alone: profile its Poisson likelihood
+        g = np.r_[expected(m_star, alpha), schechter_mag(np.asarray(anchor["M_UV"]), 0.0, m_star, alpha) * a_v]
+        lp = best[1] + np.arange(-1.0, 1.0001, 0.002)
+        c2 = np.array([2 * np.sum(10 ** x * g - n * np.log(np.clip(10 ** x * g, 1e-300, None))) for x in lp])
+        ok = lp[c2 <= c2.min() + 1.0]
+        return {"log_phi_star": float(best[1]), "M_star": float(m_star), "alpha": float(alpha),
+                "log_phi_star_68": [float(ok.min()), float(ok.max())], "alpha_68": [float(alpha), float(alpha)],
+                "region": [[float(x), float(m_star), float(alpha)] for x in ok[::max(1, len(ok) // 50)]]}
     ii, jj = np.nonzero(chi <= best[0] + (3.53 if m_star is None else 2.30))
     keep = np.linspace(0, len(ii) - 1, min(len(ii), 150)).astype(int)
     return {"log_phi_star": float(best[1]), "M_star": float(best[2]), "alpha": float(best[3]),
@@ -220,7 +263,7 @@ def main() -> None:
     if args.replot:
         saved = json.loads((args.out / "uv_lf_selection.json").read_text())
         plot(saved["bins"], args.out / "uvlf_selection.png")
-        plot_lf(saved["bins"], args.out / "uvlf_z678_selection.png", "z_phot in bin and P >= 0.5, full selection",
+        plot_lf(saved["bins"], args.out / "uvlf_z678_selection.png", PRIMARY,
                 saved["area_arcmin2"])
         return
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -250,42 +293,53 @@ def main() -> None:
         np.asarray(inj["x"], float), np.asarray(inj["y"], float))
     log.info("%d injections, %d detected (S/N >= %g); valid area %.2f arcmin2", len(inj), detected.sum(), SNR_CUT, area)
     f_inj = np.where(detected, np.interp(m_inj, 0.5 * (CATALOG_EDGES[1:] + CATALOG_EDGES[:-1]), f_cat), 0.0)
-    # the measured ABC-Kron total of each injection: observed minus true magnitude
-    scored = InjectionSample.from_sets([inj], cfg, model, read_table(st["measure"]["product"])).table
-    dm_obs = np.asarray(scored["m_obs_abc_kron"], float) - np.asarray(inj["mag_total"], float)
+    # simulated photometry and eazy-py fits of the injections, cached: a new selection needs no new simulation
+    cache = args.out / "simulation.npz"
+    key = json.dumps({"n_max": args.n_max, "seed": args.seed, "noise_scale": args.noise_scale,
+                      "donor_snr": args.donor_snr, "library_snr": args.library_snr,
+                      "dja_h5": str(args.dja_h5.resolve())}, sort_keys=True)
+    if cache.is_file() and str(np.load(cache)["key"]) == key:
+        sim = dict(np.load(cache))
+        log.info("reusing the simulated photometry and eazy-py fits of %s", cache)
+    else:
+        # the measured ABC-Kron total of each injection: observed minus true magnitude
+        scored = InjectionSample.from_sets([inj], cfg, model, read_table(st["measure"]["product"])).table
+        dm_obs = np.asarray(scored["m_obs_abc_kron"], float) - np.asarray(inj["mag_total"], float)
 
-    # the two sets of SEDs; one eazy-py run on the detected injections of both
-    setup = sel.EazySetup.read(args.dja_h5)
-    names = [c.split("_")[0] for c in setup.flux_columns]
-    lw = [names.index(b) for b in LW]
-    pz = setup.photoz(sel.write_catalog(args.out / "grid.fits", setup, setup.fnu[:2], setup.efnu[:2]))
-    z_a = rng.uniform(*Z_TRUE, size=len(inj))
-    pick_a = rng.choice(sel.sed_library(setup, (4.0, 9.5), args.library_snr, lw), size=len(inj))
-    pick_b = sel.pick_by_magnitude(setup, m_inj, lw, rng, snr_min=args.donor_snr)
-    z_b = setup.zml[pick_b]
-    noisy_a, err_a, true_a = sel.simulate_photometry(pz, setup, pick_a, z_a, total_ujy, ra, dec, lw, rng,
-                                                     args.noise_scale)
-    noisy_b, err_b, _ = sel.simulate_photometry(pz, setup, pick_b, z_b, total_ujy, ra, dec, lw, rng, args.noise_scale)
-    k_uv = uv_band(setup.pivot, names, z_a)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        M_a = 23.9 - 2.5 * np.log10(true_a[np.arange(len(inj)), k_uv]) - dm_k(z_a)   # catalog units, as the data
-    d = np.flatnonzero(detected)
-    cat = sel.write_catalog(args.out / "injections_photometry.fits", setup, np.r_[noisy_a[d], noisy_b[d]],
-                            np.r_[err_a[d], err_b[d]])
-    log.info("eazy-py on %d rows (sets A and B)", 2 * d.size)
-    zml, zgrid, p = sel.fit_photoz(setup, cat, n_proc=args.n_proc)
-    zml_a, zml_b = np.full(len(inj), np.nan), np.full(len(inj), np.nan)
-    zml_a[d], zml_b[d] = zml[:d.size], zml[d.size:]
-    width = pz_width_check(setup, args.dja_h5, cfg, m_inj[d], zml[d.size:], sel.p_quantiles(p[d.size:], zgrid))
-    np.savez_compressed(args.out / "injection_photoz.npz", det_index=d, z_a=z_a[d], zml_a=zml_a[d], z_b=z_b[d],
-                        zml_b=zml_b[d], M_a=M_a[d], m_lw=m_inj[d], pick_a=pick_a[d], pick_b=pick_b[d])
+        # the two sets of SEDs; one eazy-py run on the detected injections of both
+        setup = sel.EazySetup.read(args.dja_h5)
+        names = [c.split("_")[0] for c in setup.flux_columns]
+        lw = [names.index(b) for b in LW]
+        pz = setup.photoz(sel.write_catalog(args.out / "grid.fits", setup, setup.fnu[:2], setup.efnu[:2]))
+        z_a = rng.uniform(*Z_TRUE, size=len(inj))
+        pick_a = rng.choice(sel.sed_library(setup, (4.0, 9.5), args.library_snr, lw), size=len(inj))
+        pick_b = sel.pick_by_magnitude(setup, m_inj, lw, rng, snr_min=args.donor_snr)
+        z_b = setup.zml[pick_b]
+        noisy_a, err_a, true_a = sel.simulate_photometry(pz, setup, pick_a, z_a, total_ujy, ra, dec, lw, rng,
+                                                         args.noise_scale)
+        noisy_b, err_b, _ = sel.simulate_photometry(pz, setup, pick_b, z_b, total_ujy, ra, dec, lw, rng, args.noise_scale)
+        k_uv = uv_band(setup.pivot, names, z_a)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            M_a = 23.9 - 2.5 * np.log10(true_a[np.arange(len(inj)), k_uv]) - dm_k(z_a)   # catalog units, as the data
+        d = np.flatnonzero(detected)
+        cat = sel.write_catalog(args.out / "injections_photometry.fits", setup, np.r_[noisy_a[d], noisy_b[d]],
+                                np.r_[err_a[d], err_b[d]])
+        log.info("eazy-py on %d rows (sets A and B)", 2 * d.size)
+        zml, zgrid, p = sel.fit_photoz(setup, cat, n_proc=args.n_proc)
+        width = pz_width_check(setup, args.dja_h5, cfg, m_inj[d], zml[d.size:], sel.p_quantiles(p[d.size:], zgrid))
+
+        pc = np.stack([sel.p_in_bin(p, zgrid, lo, hi) for lo, hi in itertools.pairwise(CLASS_EDGES)], 1)
+        sim = {"d": d, "z_a": z_a, "z_b": z_b, "M_a": M_a, "dm_obs": dm_obs, "zml": zml, "pc": pc,
+               "pick_a": pick_a, "pick_b": pick_b, "width": json.dumps(width)}
+        np.savez_compressed(cache, key=key, **sim)
+    d, z_a, z_b, M_a, dm_obs, zml, pc = (sim[k] for k in ("d", "z_a", "z_b", "M_a", "dm_obs", "zml", "pc"))
+    width = json.loads(str(sim["width"]))
 
     # the migration matrix: for each estimator and LW magnitude, T[j, i] = mean weight in observed class j of the
     # detected injections of true class i (set B for z < 4.5, set A above); the real class counts N_obs[j] then give
     # the true class counts by non-negative least squares, N_obs = T N_true, and with them each bin's contaminants
     edges = np.asarray(CLASS_EDGES)
     nc = len(edges) - 1
-    pc = np.stack([sel.p_in_bin(p, zgrid, lo, hi) for lo, hi in itertools.pairwise(edges)], 1)
     w_a, w_b = estimator_weights(pc[:d.size], zml[:d.size]), estimator_weights(pc[d.size:], zml[d.size:])
     z_phot = np.asarray(det["z_phot"], float)
     matched = np.asarray(det["matched"], bool)
@@ -296,23 +350,10 @@ def main() -> None:
     m_all = np.r_[m_inj[d], m_inj[d]]
     k_m, k_real = np.digitize(m_all, M_LW_EDGES) - 1, np.digitize(m_real, M_LW_EDGES) - 1
     m_mid = 0.5 * (M_LW_EDGES[1:] + M_LW_EDGES[:-1])
-    migration = {}
-    for k in SELECTIONS:
-        w_all = np.r_[w_a[k], w_b[k]]
-        n_true = np.zeros((len(m_mid), nc))
-        T_all = np.zeros((len(m_mid), nc, nc))
-        n_obs = np.zeros((len(m_mid), nc))
-        for im in range(len(m_mid)):
-            n_obs[im] = np.sum(w_real[k][matched & (k_real == im)], 0)
-            for i in range(nc):
-                rows = (k_m == im) & (true_class == i)
-                T_all[im, :, i] = w_all[rows].mean(0) if rows.sum() >= 10 else 0.0
-            if n_obs[im].sum() > 0:
-                sig = np.sqrt(np.maximum(n_obs[im], 1.0))
-                n_true[im] = nnls(T_all[im] / sig[:, None], n_obs[im] / sig)[0]
-        migration[k] = {"T": T_all, "n_true": n_true, "n_obs": n_obs}
+    migration = {k: solve_migration(np.r_[w_a[k], w_b[k]], true_class, k_m, w_real[k][matched], k_real[matched],
+                                    len(m_mid), nc) for k in SELECTIONS}
 
-    results = []
+    results, alpha_prev = [], {}
     for zbin, zc in REDSHIFT.items():
         z_lo, z_hi, band = zc["z_lo"], zc["z_hi"], zc["uv_band"]
         z_mid = 0.5 * (z_lo + z_hi)
@@ -320,9 +361,9 @@ def main() -> None:
         # M_UV from the ABC-Kron LW total and the sample's median UV - LW color (as the forward model of
         # uv_lf_photoz.py): the per-galaxy aperture colors are too noisy at the faint end for the transfer matrix
         col = m_real - np.asarray(det[f"m_uv_{band}"], float)
-        bright = matched & (w_real["zphot_p50"][:, jb] > 0) & np.isfinite(col) & (m_real < 28.0)
+        bright = matched & (w_real["zphot_plow"][:, jb] > 0) & np.isfinite(col) & (m_real < 28.0)
         srt = np.argsort(col[bright])
-        cw = np.cumsum(w_real["zphot_p50"][bright, jb][srt])
+        cw = np.cumsum(w_real["zphot_plow"][bright, jb][srt])
         color = float(col[bright][srt][np.searchsorted(cw, 0.5 * cw[-1])])
         M_real = m_real - color - dm_k(z_mid)
         # injections on the same definition: true M_UV from the true LW total, observed from the measured one
@@ -355,10 +396,9 @@ def main() -> None:
                          "interlopers_total": float(contrib.sum() - contrib[:, jb].sum()),
                          "by_class": {names[i]: float(contrib[:, i].sum()) for i in range(nc) if i != jb},
                          "model_over_real": float(contrib.sum() / max(n_obs[:, jb].sum(), 1e-300))}
-        counts = {"z_phot in bin and P >= 0.5, full selection": binned(M_real, clean["zphot_p50"], M_EDGES),
-                  "z_phot in bin, full selection": binned(M_real, clean["zphot"], M_EDGES),
-                  "summed P(z), detection only (short cut)": binned(M_real, w_real["pzcut"][:, jb] * matched,
-                                                                    M_EDGES)}
+        counts = {FULL_KEY[k]: binned(M_real, clean[k], M_EDGES) for k in SELECTIONS}
+        counts.update({"summed P(z), detection only (short cut)": binned(M_real, w_real["pzcut"][:, jb] * matched,
+                                                                    M_EDGES)})
         lit = Table.read(HERE / "literature" / f"uvlf_z{zbin}_fits.ecsv")
         lit_b = Table.read(HERE / "literature" / f"uvlf_z{zbin}_bins.ecsv")
         lit_b = lit_b[(lit_b["reference"] == ANCHOR) & ~np.asarray(lit_b["upper_limit"], bool)]
@@ -374,7 +414,7 @@ def main() -> None:
         v_bin = float((COSMO.comoving_volume(z_hi) - COSMO.comoving_volume(z_lo)).to_value(u.Mpc ** 3)
                       * area / (4 * np.pi * (180 * 60 / np.pi) ** 2))
         transfer = {}
-        for k, s_k in {"z_phot in bin and P >= 0.5, full selection": w_a["zphot_p50"][:, jb], "z_phot in bin, full selection": w_a["zphot"][:, jb],
+        for k, s_k in {**{FULL_KEY[k]: w_a[k][:, jb] for k in SELECTIONS},
                        "summed P(z), detection only (short cut)": np.ones(d.size)}.items():
             s_full = np.zeros(len(inj))
             s_full[d] = s_k
@@ -391,16 +431,19 @@ def main() -> None:
         fits_ = {k: fit_schechter(counts[k], forward(T), lit_b[:ANCHOR_N]) for k, T in transfer.items()}
         fits_fixed = {k: fit_schechter(counts[k], forward(T), lit_b[:ANCHOR_N], m_star=float(ref["M_star"]))
                       for k, T in transfer.items()}
+        # the faint-end slope of the previous bin, for bins with too few galaxies to constrain it (z ~ 8)
+        fits_alpha_prev = ({k: fit_schechter(counts[k], forward(T), lit_b[:ANCHOR_N], m_star=float(ref["M_star"]),
+                                             alpha=alpha_prev[k]) for k, T in transfer.items()} if alpha_prev else {})
+        alpha_prev = {k: f["alpha"] for k, f in fits_fixed.items()}
         fits_["Bouwens+21 bins only (fitter check)"] = fit_schechter(np.zeros(0), lambda ms, al: np.zeros(0), lit_b)
         # binned points: the counts over the best model's expected counts, times the best model
         dM = np.diff(M_EDGES)
         bins_model = binned_schechter(M_EDGES)
         phi, model = {}, {}
-        raw = {"z_phot in bin and P >= 0.5, full selection": binned(M_real, w_real["zphot_p50"][:, jb] * matched, M_EDGES),
-               "z_phot in bin, full selection": binned(M_real, w_real["zphot"][:, jb] * matched, M_EDGES),
+        raw = {**{FULL_KEY[k]: binned(M_real, w_real[k][:, jb] * matched, M_EDGES) for k in SELECTIONS},
                "summed P(z), detection only (short cut)": counts["summed P(z), detection only (short cut)"]}
         for k, T in transfer.items():
-            f = fits_fixed[k]
+            f = fits_alpha_prev.get(k) or fits_fixed[k]
             mu = v_bin * T @ (schechter_mag(mt, f["log_phi_star"], f["M_star"], f["alpha"]) * dmt)
             intrinsic = bins_model(f["M_star"], f["alpha"]) * 10 ** f["log_phi_star"]
             phi[k] = ratio(counts[k], mu) * intrinsic / dM
@@ -417,7 +460,8 @@ def main() -> None:
              "completeness": {k: ratio(veff[k], veff["detection"]).tolist() for k in SELECTIONS},
              "m_lw": m_mid.tolist(), "budget": budget, "phi": {k: v.tolist() for k, v in phi.items()},
              "phi_bouwens21": phi_ref.tolist(), "faint_end_dex_vs_bouwens21": dex, "schechter": fits_,
-             "schechter_mstar_fixed": fits_fixed, "model": model, "volume_Mpc3": v_bin,
+             "schechter_mstar_fixed": fits_fixed, "schechter_alpha_of_previous_bin": fits_alpha_prev,
+             "model": model, "volume_Mpc3": v_bin,
              "color_lw_minus_uv": {"data": color, "set_a_library": color_lib},
              "bouwens21_published": {"log_phi_star": float(ref["log_phi_star"]), "M_star": float(ref["M_star"]),
                                      "alpha": float(ref["alpha"])}}
@@ -434,13 +478,16 @@ def main() -> None:
             log.info("   M* fixed: %-32s alpha %.2f [%.2f, %.2f], log phi* %.2f, log phi(-19) %.2f", k, f["alpha"],
                      *f["alpha_68"], f["log_phi_star"],
                      np.log10(schechter_mag(-19.0, f["log_phi_star"], f["M_star"], f["alpha"])))
+        for k, f in fits_alpha_prev.items():
+            log.info("   M*, alpha of previous bin fixed: %-24s alpha %.2f, log phi* %.2f [%.2f, %.2f]", k, f["alpha"],
+                     f["log_phi_star"], *f["log_phi_star_68"])
         log.info("   %-42s alpha %.2f, M* %.2f, log phi* %.2f; faint end [dex] %s", "Bouwens+21 published", ref["alpha"],
                  ref["M_star"], ref["log_phi_star"], ", ".join(f"{k} {v:+.2f}" for k, v in dex.items()))
     (args.out / "uv_lf_selection.json").write_text(json.dumps(
         {"area_arcmin2": float(area), "n_injections": len(inj), "n_detected": int(detected.sum()),
          "noise_scale": args.noise_scale, "pz_width_check": width, "bins": results}, indent=1))
     plot(results, args.out / "uvlf_selection.png")
-    plot_lf(results, args.out / "uvlf_z678_selection.png", "z_phot in bin and P >= 0.5, full selection", area)
+    plot_lf(results, args.out / "uvlf_z678_selection.png", PRIMARY, area)
 
 
 def plot(results: list[dict], path: Path) -> None:
@@ -451,8 +498,9 @@ def plot(results: list[dict], path: Path) -> None:
         z_lo, z_hi = r["z_bin"]
         a, b, e = axes[0, c], axes[1, c], axes[2, c]
         M = np.asarray(r["M_UV"])
-        a.plot(M, r["completeness"]["zphot_p50"], "o-", c="k", label="z_phot in bin, P(z in bin) >= 0.5")
-        a.plot(M, r["completeness"]["zphot"], "D--", c="#1d2bd8", label="z_phot in bin")
+        a.plot(M, r["completeness"]["zphot_plow"], "o-", c="k", label="z_phot in bin, P(z < z_lo) < 0.16")
+        a.plot(M, r["completeness"]["zphot_p50"], "D--", c="#1d2bd8", label="z_phot in bin, P(z in bin) >= 0.5")
+        a.plot(M, r["completeness"]["zphot"], "^:", c="0.5", label="z_phot in bin")
         a.axhline(1, c="0.6", lw=0.8)
         a.set_ylim(0, 1.1)
         a.set_xlim(-22.6, -17.4)
@@ -463,7 +511,8 @@ def plot(results: list[dict], path: Path) -> None:
         a.legend(fontsize=7.5, loc="lower left")
 
         m = np.asarray(r["m_lw"])
-        for k, col, mk, lab in (("zphot_p50", "k", "o", "z_phot, P >= 0.5"), ("zphot", "#1d2bd8", "D", "z_phot")):
+        for k, col, mk, lab in (("zphot_plow", "k", "o", "P(z < z_lo) < 0.16"), ("zphot_p50", "#1d2bd8", "D", "P >= 0.5"),
+                                ("zphot", "0.5", "^", "z_phot only")):
             bud = r["budget"][k]
             b.step(m, bud["n_real"], where="mid", c=col, label=f"{lab}: real ({bud['n_total']:.0f})")
             low = interloper_split(bud["by_class"], z_lo)
@@ -489,7 +538,7 @@ def plot(results: list[dict], path: Path) -> None:
                label=f"Bouwens+21 (alpha {b21['alpha']:.2f})")
         e.errorbar(lit_b["M_UV"], lit_b["phi"], yerr=[lit_b["phi_err_lo"], lit_b["phi_err_hi"]], fmt="s", c="0.45",
                    mfc="none", ms=4, lw=0.8, label="Bouwens+21 bins (first two: anchors)")
-        for k, ls in (("z_phot in bin and P >= 0.5, full selection", "-"), ("z_phot in bin, full selection", "--")):
+        for k, ls in ((PRIMARY, "-"), ("z_phot in bin and P >= 0.5, full selection", "--")):
             f = r["schechter_mstar_fixed"][k]
             e.plot(Mg, schechter_mag(Mg, f["log_phi_star"], f["M_star"], f["alpha"]), c=METHODS[k][0], lw=1.2,
                    ls=ls, label=f"fit (M* of Bouwens+21), {k.split(',')[0]}: alpha {f['alpha']:.2f} "
@@ -540,7 +589,7 @@ def plot_lf(results: list[dict], path: Path, key: str, area: float) -> None:
         anchor.sort("M_UV")
         a.plot(anchor["M_UV"][:ANCHOR_N], anchor["phi"][:ANCHOR_N], "s", ms=7, mfc="none", mec="k", mew=1.2,
                label=f"{ANCHOR} bins used to anchor the fit")
-        f = r["schechter_mstar_fixed"][key]
+        f = r.get("schechter_alpha_of_previous_bin", {}).get(key) or r["schechter_mstar_fixed"][key]
         curves = np.array([schechter_mag(mm, *q) for q in f["region"]])
         a.fill_between(mm, curves.min(0), curves.max(0), color="#1d2bd8", alpha=0.18, lw=0, label="fit, 68% region")
         a.plot(mm, schechter_mag(mm, f["log_phi_star"], f["M_star"], f["alpha"]), color="#1d2bd8", lw=1.8,
@@ -560,8 +609,13 @@ def plot_lf(results: list[dict], path: Path, key: str, area: float) -> None:
         a.set_xlabel("M_UV (AB)")
         a.set_ylabel("phi (Mpc^-3 mag^-1)")
         a.legend(fontsize=6, frameon=False, loc="upper left")
-        a.set_title(f"z = {z_lo:g}-{z_hi:g}: M* = {f['M_star']:.2f} (fixed), alpha = {f['alpha']:.2f} "
-                    f"[{f['alpha_68'][0]:.2f}, {f['alpha_68'][1]:.2f}]", fontsize=9)
+        if "log_phi_star_68" in f:
+            a.set_title(f"z = {z_lo:g}-{z_hi:g}: M* = {f['M_star']:.2f}, alpha = {f['alpha']:.2f} (fixed, previous bin), "
+                        f"log phi* = {f['log_phi_star']:.2f} [{f['log_phi_star_68'][0]:.2f}, "
+                        f"{f['log_phi_star_68'][1]:.2f}]", fontsize=8.5)
+        else:
+            a.set_title(f"z = {z_lo:g}-{z_hi:g}: M* = {f['M_star']:.2f} (fixed), alpha = {f['alpha']:.2f} "
+                        f"[{f['alpha_68'][0]:.2f}, {f['alpha_68'][1]:.2f}]", fontsize=9)
         md = r["model"][key]
         raw, intl = np.asarray(md["raw_counts"]), np.asarray(md["interlopers"])
         b.step(M, raw, where="mid", color="k", lw=1.4, label="selected, ABC-Kron total")
