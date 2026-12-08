@@ -143,6 +143,21 @@ grid value). A non-finite `depth` does so only without a depth floor (v2.1); wit
 (v2.1.1, v3) it takes the floor, as the review's v3 implementation, and keeps a finite total with
 `flag_depth` set.
 
+## report: `runs/report/vNN/index.html` (and next to every `apply` output)
+
+The diagnostic report, written by default: `abckron apply` writes it to `OUT_report/` (`--no-report` skips it),
+`run_apply` and `catalog_totals(report_dir=...)` to the directory given, `run-all` as its last step (with the R
+validation set), and `abckron report -c CFG --model M --measured T [--sets S ...]` on demand. One page
+(`index.html`) with PNG figures:
+
+- tot_cor = total / color-aperture flux against the color-aperture S/N on the real catalog, for ABC-Kron and for the
+  aperpy v1.2 rule on the same measurements, with the percentage of sources with tot_cor > 5 (> 10) per S/N bin
+  (5-7, 7-10, 10-20, >= 20);
+- with injection sets: the percentages of injections whose total is more than 4x or 2x too bright, or 2x too faint,
+  at catalog S/N >= 7 and >= 20 and per S/N bin, with the median estimated / true flux of compact and extended
+  injections; the median estimated / true flux of extended injections at true S/N 6-24 against true r_e; and the
+  accepted injections of four example injections. Use validation sets: the lookup's own R set scores in-sample.
+
 ## run-all: `runs/run-all/vNN`
 
 `state.json` (config SHA-256, every invocation's command, and per step the status `done`, `given`,

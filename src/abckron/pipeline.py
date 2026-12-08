@@ -28,14 +28,15 @@ from abckron.config import Config, load_config
 log = logging.getLogger(__name__)
 
 STEPS = ("noise", "measure", "inject_G_cal", "inject_R_cal", "inject_G_val", "inject_R_val", "calibrate", "validate",
-         "apply")
-SKIPPABLE = ("inject_G_cal", "inject_R_cal", "inject_G_val", "inject_R_val", "validate", "apply")
+         "apply", "report")
+SKIPPABLE = ("inject_G_cal", "inject_R_cal", "inject_G_val", "inject_R_val", "validate", "apply", "report")
 TEMPLATE = "config_template.toml"
 TEMPLATE_LOCAL = "local_template.toml"
 KEEP_COLUMNS = ("det_id", "cat_id", "x", "y", "selected")
 
 
-def catalog_totals(cfg: Any, model: Any, local: Any = None, keep: tuple[str, ...] = KEEP_COLUMNS) -> Table:
+def catalog_totals(cfg: Any, model: Any, local: Any = None, keep: tuple[str, ...] = KEEP_COLUMNS,
+                   report_dir: str | Path | None = None) -> Table:
     """Totals for a field in one call, for catalog pipelines (e.g. aperpy).
 
     Detects and measures the field's prepared images (`[images]` of the config; docs/inputs.md) with the model's
@@ -46,6 +47,7 @@ def catalog_totals(cfg: Any, model: Any, local: Any = None, keep: tuple[str, ...
         model: an EBModel, or the path of its JSON file (calibrated for this field: `abckron run-all`).
         local: machine-local TOML with the paths, when cfg is a path.
         keep: identifier columns copied from the measured table when present.
+        report_dir: write the diagnostic report (abckron.report, real-catalog part) into this directory; None: none.
 
     Returns:
         One row per detection: the `keep` columns (cat_id links to the release catalog; -1 if unmatched) and the
@@ -59,6 +61,9 @@ def catalog_totals(cfg: Any, model: Any, local: Any = None, keep: tuple[str, ...
         model = EBModel.load(model)
     measured, _ = measure(cfg, model.noise)
     out = model.apply(measured)
+    if report_dir is not None:
+        from abckron.report import write_report
+        write_report(report_dir, cfg, model, measured, out)
     for i, c in enumerate(c for c in keep if c in measured.colnames):
         out.add_column(measured[c], index=i, name=c)
     return out
@@ -99,8 +104,10 @@ def init_config(name: str, out_dir: Path) -> Path:
 # ------------------------------------------------------------------------------------------------
 # apply as a versioned run
 # ------------------------------------------------------------------------------------------------
-def run_apply(cfg: Config, model_path: Path, catalog_path: Path, runs_root: str | Path, command: str) -> Path:
-    """Apply a model to a measured catalog into a new `runs_root/apply/vNN` (totals.fits, MANIFEST, README, log).
+def run_apply(cfg: Config, model_path: Path, catalog_path: Path, runs_root: str | Path, command: str,
+              report: bool = True) -> Path:
+    """Apply a model to a measured catalog into a new `runs_root/apply/vNN` (totals.fits, MANIFEST, README, log;
+    with `report`, the diagnostic report in report/).
 
     The catalog's det_id, cat_id, x, y and selected columns (those present) are copied to the totals.
     """
@@ -121,6 +128,9 @@ def run_apply(cfg: Config, model_path: Path, catalog_path: Path, runs_root: str 
         res.meta["CATALOG"] = Path(catalog_path).name
         res.meta["CATSHA"] = file_sha256(catalog_path)[:16]
         out = write_table(res, run_dir / "totals.fits")
+        if report:
+            from abckron.report import write_report
+            write_report(run_dir / "report", cfg, model, cat, res)
         params = {"n_rows": len(res)} | {f"n_{c.removeprefix('flag_')}": int(np.sum(res[c])) for c in res.colnames
                                           if c.startswith("flag_")} | {"seconds": round(time.time() - t0, 1)}
         write_manifest(run_dir, command, cfg, {"model": Path(model_path), "catalog": Path(catalog_path)},
@@ -283,7 +293,10 @@ def run_all(cfg: Config, runs_root: str | Path, command: str, uses: dict[str, Pa
             raise ValueError("validate needs at least one validation set (or --skip validate)")
         product("validate", lambda s: run_validate(cfg, [model], val_sets, runs_root, step_cmd[s], real_path=measured),
                 "validation.json")
-        product("apply", lambda s: run_apply(cfg, model, measured, runs_root, step_cmd[s]), "totals.fits")
+        product("apply", lambda s: run_apply(cfg, model, measured, runs_root, step_cmd[s], report=False), "totals.fits")
+        from abckron.report import run_report
+        r_val = [p for p in (inj["inject_R_val"],) if p is not None]
+        product("report", lambda s: run_report(cfg, model, measured, r_val, runs_root, step_cmd[s]), "index.html")
         _readme(run_dir, command, cfg, state)
         log.info("run-all finished in %.0f s: %s", time.time() - t0, run_dir)
     return run_dir

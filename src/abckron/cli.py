@@ -77,6 +77,9 @@ def cmd_apply(args: argparse.Namespace) -> int:
     res.meta["CATALOG"] = Path(args.catalog).name
     res.meta["CATSHA"] = cat_sha[:16]
     write_table(res, args.out)
+    if not args.no_report:
+        from abckron.report import write_report
+        write_report(Path(args.out).with_name(Path(args.out).stem + "_report"), model.config, model, cat, res)
     counts = {"n_rows": len(res)} | {f"n_{c.removeprefix('flag_')}": int(np.sum(res[c])) for c in res.colnames
                                       if c.startswith("flag_")}
     manifest = {"command": command_line(args), "date_utc": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -231,6 +234,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--keep", default=None,
                    help=f"comma-separated catalog columns to copy (default: those of {','.join(KEEP_COLUMNS)} present; "
                         "'' for none)")
+    p.add_argument("--no-report", action="store_true", help="skip the diagnostic report (default: OUT_report/)")
     p.set_defaults(func=cmd_apply)
 
     p = sub.add_parser("info", help="describe a model file")
@@ -297,12 +301,14 @@ def parser() -> argparse.ArgumentParser:
     from abckron.inject.templates import add_templates_parser
     from abckron.pipeline import add_pipeline_parsers
     from abckron.plot import add_plot_parser
+    from abckron.report import add_report_parser
     from abckron.validate import add_validate_parser
     add_inject_parser(sub)
     add_templates_parser(sub)
     add_calibrate_parser(sub)
     add_validate_parser(sub)
     add_plot_parser(sub)
+    add_report_parser(sub)
     add_pipeline_parsers(sub)
     for p in sub.choices.values():          # -v also after the command (SUPPRESS: only set when given)
         p.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS, help="debug logging")
