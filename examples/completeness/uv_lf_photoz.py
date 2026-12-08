@@ -32,8 +32,10 @@ What the script does:
    fraction) and fitted to the observed counts with a Poisson likelihood. A 6 arcmin^2 section holds about one galaxy
    brighter than M*, so the bright end is anchored with the two brightest Bouwens+21 stepwise bins (--anchor-n). A bin
    with relative error sigma / phi counts as N = (phi / sigma)^2 galaxies in the volume N / phi (per magnitude) and
-   enters the likelihood as Poisson counts, which keeps its constraint in log phi. M*, phi* and alpha are free. UV and
-   The model maps M_UV to true LW magnitude with the sample's median UV - LW color (weighted, galaxies with m_LW < 28),
+   enters the likelihood as Poisson counts, which keeps its constraint in log phi. M*, phi* and alpha are free. Only the
+   observed bins brighter than the fit limit enter the likelihood: the 0.5 mag M_UV bin edge just brighter than the
+   magnitude where the detection completeness (S/N >= 5, without the catalog fraction) falls below 50%, converted to
+   LW magnitude. The model maps M_UV to true LW magnitude with the sample's median UV - LW color (weighted, galaxies with m_LW < 28),
    the color the binned points take galaxy by galaxy.
 6. Comparison: Bouwens+21 and Bouwens+22 binned LFs and Schechter fits, and at z ~ 8 the Adams+24 JWST binned LF and
    double power law (literature/, copied from verified entries of the odyssey LF registry). The counts panels also show
@@ -188,12 +190,14 @@ def sample_weights(det: Table, z_lo: float, z_hi: float, how: str, low_z_cut: fl
 
 
 def fit_lf(counts: np.ndarray, T: np.ndarray, volume: float, z_mid: float, color: float, anchor: Table,
-           start: np.ndarray) -> tuple[np.ndarray, np.ndarray, callable]:
+           start: np.ndarray, m_lim: float | None = None) -> tuple[np.ndarray, np.ndarray, callable]:
     """Schechter fit in observed magnitude, with true LW = M_UV + DM(z_mid) - 2.5 log10(1 + z_mid) + color (color =
     m_LW - m_UV): Poisson counts through the transfer matrix T, plus the anchor bins as
     Poisson counts (N = (phi / sigma)^2 in the volume N / phi). Returns the best (log phi*, M*, alpha), random draws
-    in its 68% region (delta(-2 ln L) <= 3.53 for 3 parameters) and the model counts as a function of the parameters."""
+    in its 68% region (delta(-2 ln L) <= 3.53 for 3 parameters) and the model counts as a function of the parameters.
+    With m_lim, only observed bins brighter than m_lim enter the likelihood."""
     m_true = 0.5 * (T_EDGES[:-1] + T_EDGES[1:])
+    use = np.ones(len(O_EDGES) - 1, bool) if m_lim is None else O_EDGES[1:] <= m_lim + 1e-9
     a_n = (np.asarray(anchor["phi"]) / (0.5 * (np.asarray(anchor["phi_err_lo"]) + np.asarray(anchor["phi_err_hi"])))) ** 2
     a_vol = a_n / np.asarray(anchor["phi"])
 
@@ -201,9 +205,9 @@ def fit_lf(counts: np.ndarray, T: np.ndarray, volume: float, z_mid: float, color
         return (volume * schechter_mag(m_true - dm_k(z_mid) - color, *theta) * 0.1) @ T
 
     def neg2lnl(theta: np.ndarray) -> float:
-        mu = np.clip(expected(theta), 1e-12, None)
+        mu = np.clip(expected(theta), 1e-12, None)[use]
         mu_a = np.clip(schechter_mag(np.asarray(anchor["M_UV"]), *theta) * a_vol, 1e-12, None)
-        return float(2 * np.sum(mu - counts * np.log(mu)) + 2 * np.sum(mu_a - a_n * np.log(mu_a)))
+        return float(2 * np.sum(mu - counts[use] * np.log(mu)) + 2 * np.sum(mu_a - a_n * np.log(mu_a)))
     best = minimize(neg2lnl, start, method="Nelder-Mead", options={"xatol": 1e-4, "fatol": 1e-5, "maxiter": 4000})
     rng = np.random.default_rng(1)
     draws = best.x + rng.normal(0, [0.25, 0.4, 0.25], (20000, 3))
@@ -247,8 +251,14 @@ def run_redshift(zbin: int, det: Table, injections: dict, cfg, model, area_sr: f
     mo = 0.5 * (O_EDGES[:-1] + O_EDGES[1:])
     comp = completeness_table([injections["val_table"]], cfg, model.noise, prior, SNR_CUT)
     allc = comp[(comp["depth_lo"] == comp["depth_lo"].min()) & (comp["depth_hi"] == comp["depth_hi"].max())]
+    # fit limit: the LW magnitude where the detection completeness (S/N >= 5, no catalog fraction) falls below 50%
+    m_c, c_det = 0.5 * (np.asarray(allc["mag_lo"]) + np.asarray(allc["mag_hi"])), np.asarray(allc["completeness"])
+    k = np.flatnonzero((c_det[:-1] >= 0.5) & (c_det[1:] < 0.5))[-1]
+    m50 = float(np.interp(0.5, [c_det[k + 1], c_det[k]], [m_c[k + 1], m_c[k]]))
     c_of_m = lambda m: (np.interp(m, 0.5 * (allc["mag_lo"] + allc["mag_hi"]), allc["completeness"])
                         * np.interp(m, mo, f_obs))
+    M_lim = float(np.floor(2 * (m50 - dm_k(z_mid) - color)) / 2)     # M_UV bin edge just brighter than the 50% point
+    m_lim = M_lim + dm_k(z_mid) + color
     lit_b = Table.read(HERE / "literature" / f"uvlf_z{zbin}_bins.ecsv")
     lit_f = Table.read(HERE / "literature" / f"uvlf_z{zbin}_fits.ecsv")
     ref_fit = lit_f[lit_f["reference"] == ANCHOR][0]
@@ -273,11 +283,12 @@ def run_redshift(zbin: int, det: Table, injections: dict, cfg, model, area_sr: f
     ok = lit_b[(lit_b["reference"] == ANCHOR) & ~lit_b["upper_limit"] & (lit_b["phi"] > 0)]
     anchor = ok[np.argsort(ok["M_UV"])[:args.anchor_n]]
     start = np.array([ref_fit["log_phi_star"], ref_fit["M_star"], ref_fit["alpha"]])
-    best_x, region, expected = fit_lf(counts, T, volume, z_mid, color, anchor, start)
+    best_x, region, expected = fit_lf(counts, T, volume, z_mid, color, anchor, start, m_lim=m_lim)
     m_true = 0.5 * (T_EDGES[:-1] + T_EDGES[1:])
     ref_counts = (volume * literature_phi(ref_fit, m_true - dm_k(z_mid) - color) * 0.1) @ T
     fit = summarize(best_x, region) | {"anchor": f"{ANCHOR} bins at M_UV = {', '.join(f'{m:.2f}' for m in anchor['M_UV'])}"}
     res = {"z": zbin, "z_lo": z_lo, "z_hi": z_hi, "uv_band": zc["uv_band"], "volume_Mpc3": volume, "color_lw_minus_uv": color,
+           "m50_detection_lw": m50, "fit_limit_M_UV": M_lim, "fit_limit_m_lw": m_lim,
            "n_sample": float(w.sum()), f"n_expected_{ANCHOR}": float(ref_counts.sum()),
            "size_prior": {"re27_arcsec": prior.re27_arcsec, "R0_kpc": R0_KPC, "M0": M0, "beta": BETA_L}, "fit": fit}
 
@@ -285,21 +296,21 @@ def run_redshift(zbin: int, det: Table, injections: dict, cfg, model, area_sr: f
         diag = {"default": fit}
         T_cal = np.nan_to_num(injections["cal"].transfer_matrix(prior, T_EDGES, O_EDGES, "abc_kron", SNR_CUT)[0]) * f_obs
         diag["transfer of the calibration injections (self-matched)"] = summarize(
-            *fit_lf(counts, T_cal, volume, z_mid, color, anchor, start)[:2])
+            *fit_lf(counts, T_cal, volume, z_mid, color, anchor, start, m_lim=m_lim)[:2])
         m_sk = np.asarray(det["m_lw_sextractor_kron"], float)
         T_sk = (np.nan_to_num(injections["val"].transfer_matrix(prior, T_EDGES, O_EDGES, "sextractor_kron", SNR_CUT)[0])
                 * match_fraction(m_sk, matched, O_EDGES))
         diag["SExtractor Kron totals, their own transfer"] = summarize(
-            *fit_lf(np.histogram(m_sk, bins=O_EDGES, weights=w)[0], T_sk, volume, z_mid, color, anchor, start)[:2])
+            *fit_lf(np.histogram(m_sk, bins=O_EDGES, weights=w)[0], T_sk, volume, z_mid, color, anchor, start, m_lim=m_lim)[:2])
         C = T.sum(1)
         T_c = np.array([np.histogram([m], bins=O_EDGES)[0] * cc for m, cc in zip(m_true, C, strict=True)], float)
-        diag["completeness only (no magnitude scatter)"] = summarize(*fit_lf(counts, T_c, volume, z_mid, color, anchor, start)[:2])
+        diag["completeness only (no magnitude scatter)"] = summarize(*fit_lf(counts, T_c, volume, z_mid, color, anchor, start, m_lim=m_lim)[:2])
         diag["no catalog fraction in the transfer"] = summarize(
-            *fit_lf(counts, T_raw, volume, z_mid, color, anchor, start)[:2])
+            *fit_lf(counts, T_raw, volume, z_mid, color, anchor, start, m_lim=m_lim)[:2])
         other = "peak" if args.z_select == "pz" else "pz"
         w2 = sample_weights(det, z_lo, z_hi, other, args.low_z_cut if args.low_z_cut >= 0 else None)
         diag[f"--z-select {other} ({w2.sum():.0f} galaxies)"] = summarize(
-            *fit_lf(np.histogram(m_lw, bins=O_EDGES, weights=w2)[0], T, volume, z_mid, color, anchor, start)[:2])
+            *fit_lf(np.histogram(m_lw, bins=O_EDGES, weights=w2)[0], T, volume, z_mid, color, anchor, start, m_lim=m_lim)[:2])
         res["diagnostics"] = diag
         for k, v in diag.items():
             logging.info("z ~ %d  %-55s M* %.2f [%.2f, %.2f]  alpha %.2f [%.2f, %.2f]  log phi* %.2f", zbin, k,
@@ -308,6 +319,7 @@ def run_redshift(zbin: int, det: Table, injections: dict, cfg, model, area_sr: f
     plot = {"lit_b": lit_b, "lit_f": lit_f, "anchor": anchor, "region": region[rng.choice(len(region), min(300, len(region)), False)],
             "best": best_x, "binned": binned, "counts": counts, "expected": expected(best_x), "ref_counts": ref_counts,
             "sk_counts": np.histogram(np.asarray(det["m_lw_sextractor_kron"], float), bins=O_EDGES, weights=w)[0],
+            "m50": m_lim, "M50": M_lim,
             "intrinsic": volume * schechter_mag(m_true - dm_k(z_mid) - color, *best_x) * 0.25}
     logging.info("z ~ %d: N = %.1f, %s expects %.1f; color m_LW - m_UV = %.2f; M* %.2f, alpha %.2f [%.2f, %.2f]", zbin,
                  w.sum(), ANCHOR, ref_counts.sum(), color, fit["M_star"], fit["alpha"], *fit["alpha_68"])
@@ -343,6 +355,7 @@ def plot_all(results: list[dict], area_arcmin2: float, how: str, path: Path) -> 
         for sel, mfc, lab in (((n > 0) & (c >= 0.5), "k", "C >= 50%"), ((n > 0) & (c < 0.5), "white", "C < 50%")):
             a.errorbar(bt["M_UV"][sel], bt["phi"][sel], yerr=[bt["phi_err_lo"][sel], bt["phi_err_hi"][sel]], fmt="o",
                        color="k", mfc=mfc, ms=5, label=f"this example: N / (V dM C), {lab}")
+        a.axvline(p["M50"], color="0.4", lw=0.8, ls="-.", label="fit limit: 50% detection completeness")
         a.set_yscale("log")
         a.set_xlim(-23, -17.3)
         a.set_ylim(1e-6, 5e-2)
@@ -358,6 +371,7 @@ def plot_all(results: list[dict], area_arcmin2: float, how: str, path: Path) -> 
         b.step(mo, p["ref_counts"], where="mid", color=style[ANCHOR][0], lw=1.0,
                label=f"{ANCHOR} LF through the same transfer")
         b.plot(m_true, p["intrinsic"], color="0.5", lw=1.0, ls="--", label="intrinsic (best fit)")
+        b.axvline(p["m50"], color="0.4", lw=0.8, ls="-.", label="fit limit: 50% detection completeness")
         b.set_xlim(24, 30)
         b.set_ylim(0, max(p["counts"].max(), p["ref_counts"].max(), 1) * 1.6)
         b.set_xlabel("LW magnitude (AB): observed, or true for the intrinsic curve")

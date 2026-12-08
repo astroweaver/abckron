@@ -170,8 +170,10 @@ Common to both:
 - Completeness and magnitude scatter: the validation injections, weighted to a size prior (r_e = 0.5 kpc at
   M_UV = -20, r_e ~ L^0.25, 0.25 dex scatter, 10% point sources).
 - Fit: Schechter function, Poisson likelihood of the counts through the transfer matrix, plus the two brightest
-  Bouwens+21 bins as anchors of the bright end. Binned points: counts divided by the expected counts of the best fit,
-  times the best fit. Literature in `literature/`.
+  Bouwens+21 bins as anchors of the bright end, down to the 50% detection-completeness limit (the 0.5 mag M_UV bin
+  edge just brighter than it: M_UV = -18.0, -18.5, -19.0 at z ~ 6, 7, 8). Binned points: in section 1, N / (V dM C f)
+  per 0.5 mag of M_UV (C the detection completeness, f the catalog fraction, at the bin center); in section 2, counts
+  divided by the expected counts of the best fit, times the best fit. Literature in `literature/`.
 
 ### 1. Short cut: summed P(z), detection completeness only
 
@@ -191,22 +193,24 @@ galaxy with P = 0.4 counts 0.4. There is no further correction to these sums: th
 bin has outside the bin is not added back, and the tails of galaxies outside the bin are not removed. For calibrated
 p(z) the two cancel on average and the sum estimates the true number; without a prior the p(z) are not calibrated.
 Galaxies with z_phot < z_lo - 1 are rejected (their P is set to 0), because many faint lower-redshift galaxies have
-a small p(z) tail into the bin. M*, alpha and phi* are free.
+a small p(z) tail into the bin. M*, alpha and phi* are free; the fit uses the observed LW bins brighter than the
+limit (m_LW = 28.55, 28.40, 28.30).
 
 | | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
 | summed P(z) | 67.9 | 43.0 | 18.0 |
 | Bouwens+21 through the same transfer | 77.5 | 28.1 | 7.2 |
-| alpha | -1.62 [-1.95, -1.28] | -1.75 [-2.17, -1.30] | -2.54 [-2.94, -2.05] |
-| M*, log phi* (Mpc^-3) | -20.73, -3.03 | -20.69, -3.06 | -20.83, -3.84 |
+| alpha | -1.59 [-2.02, -1.17] | -1.91 [-2.33, -1.33] | -2.56 [-3.04, -1.95] |
+| M*, log phi* (Mpc^-3) | -20.70, -3.00 | -20.85, -3.22 | -20.87, -3.88 |
 | Bouwens+21: alpha, M*, log phi* | -1.93, -20.93, -3.29 | -2.06, -21.15, -3.72 | -2.23, -20.93, -4.05 |
 
 Caveats:
 
 - The photo-z completeness and the contamination are not modeled: the summed P(z) includes the p(z) tails of
   lower-redshift galaxies and misses the probability of high-z galaxies outside the bin.
-- With SExtractor Kron totals and their own transfer, alpha is flatter by 0.3 (z ~ 6 and 7); with the completeness
-  alone (no magnitude scatter), by 0.3-0.5; with the calibration instead of the validation injections, unchanged
+- Above the 50% limit the choice of total and the magnitude scatter change alpha by less than 0.2 at z ~ 6 and 7
+  (SExtractor Kron totals with their own transfer: +0.19, +0.14; completeness alone, no scatter: +0.05, -0.13) and
+  by up to 0.4 at z ~ 8; the calibration instead of the validation injections changes it by at most 0.04
   (`--diagnostics`).
 
 ### 2. Full forward model and photo-z selection
