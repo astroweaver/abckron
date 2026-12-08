@@ -82,7 +82,8 @@ def weights(p_class: np.ndarray, z_ml: np.ndarray, t_low: float, t_bin: float) -
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run_dir", type=Path)
-    ap.add_argument("--sims", type=Path, nargs=2, required=True, help="two uv_lf_selection.py outputs (k1, k2)")
+    ap.add_argument("--sims", type=Path, nargs="+", required=True,
+                    help="uv_lf_selection.py outputs; with two (noise scales k1, k2) the error includes their difference")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--n-max", type=int, default=60000)
     ap.add_argument("--seed", type=int, default=6)
@@ -193,7 +194,7 @@ def main() -> None:
             comp[name] = float(np.sum(f_inj[sel] * w_a[sel]) / max(np.sum(f_inj[sel]), 1e-300))
         clean = n_sel - cont[0]
         stat = np.sqrt(n_sel) / clean if clean > 0 else np.inf
-        syst = abs(cont[1] - cont[0]) / clean if clean > 0 else np.inf
+        syst = (abs(cont[1] - cont[0]) / clean if clean > 0 else np.inf) if len(cont) > 1 else 0.0
         rows.append({"z": zbin, "t_low": t_low, "t_bin": t_bin, "n": n_sel, "contaminants": cont,
                      "expected_bouwens21": expected, "true_ours": true_ours, "true_bouwens21": true_b21[zbin],
                      "m_lw_limit": m_lim[zbin],
@@ -203,13 +204,14 @@ def main() -> None:
 
     for zbin in REDSHIFT:
         sub = sorted((r for r in rows if r["z"] == zbin), key=lambda r: r["err_total"])
-        log.info("z ~ %d: selection (P(z<z_lo) <, P(bin) >=) | N | contaminants k1, k2 | N - contaminants k1, k2 | "
-                 "Bouwens+21 expected k1, k2 | model/real | C bright, faint | error stat, noise model, total", zbin)
+        log.info("z ~ %d: selection (P(z<z_lo) <, P(bin) >=) | N | contaminants | N - contaminants | Bouwens+21 "
+                 "expected | model/real | C bright, faint | error stat, noise model, total (per simulation)", zbin)
         for r in sub:
-            log.info("   %.2f, %.1f | %5.1f | %5.1f %5.1f | %5.1f %5.1f | %5.1f %5.1f | %.2f %.2f | %.2f %.2f | %.2f %.2f %.2f",
-                     r["t_low"], r["t_bin"], r["n"], *r["contaminants"], r["n"] - r["contaminants"][0],
-                     r["n"] - r["contaminants"][1], *r["expected_bouwens21"], *r["model_over_real"],
-                     r["completeness"]["bright"],
+            log.info("   %.2f, %.1f | %5.1f | %s | %s | %s | %s | %.2f %.2f | %.2f %.2f %.2f", r["t_low"], r["t_bin"], r["n"],
+                     " ".join(f"{c:5.1f}" for c in r["contaminants"]),
+                     " ".join(f"{r['n'] - c:5.1f}" for c in r["contaminants"]),
+                     " ".join(f"{e:5.1f}" for e in r["expected_bouwens21"]),
+                     " ".join(f"{m:.2f}" for m in r["model_over_real"]), r["completeness"]["bright"],
                      r["completeness"]["faint"], r["err_stat"], r["err_noise_model"], r["err_total"])
     plot(rows, args.out / "selection_scan.png")
 
@@ -226,15 +228,16 @@ def plot(rows: list[dict], path: Path) -> None:
             x = [r["t_low"] for r in sub]
             lab = f"P(z in bin) >= {t_bin:g}" if t_bin > 0 else "no P(z in bin) cut"
             f1 = [r["contaminants"][0] / max(r["n"], 1e-9) for r in sub]
-            f2 = [r["contaminants"][1] / max(r["n"], 1e-9) for r in sub]
             axes[0, c].plot(x, f1, "o-", c=colors[t_bin], label=lab)
-            axes[0, c].plot(x, f2, "o--", c=colors[t_bin], mfc="none")
+            if len(sub[0]["contaminants"]) > 1:
+                f2 = [r["contaminants"][1] / max(r["n"], 1e-9) for r in sub]
+                axes[0, c].plot(x, f2, "o--", c=colors[t_bin], mfc="none")
             axes[1, c].plot(x, [r["completeness"]["faint"] for r in sub], "o-", c=colors[t_bin], label=lab)
             axes[2, c].plot(x, [min(r["err_total"], 2.0) for r in sub], "o-", c=colors[t_bin], label=lab)
         for a in axes[:, c]:
             a.set_xscale("log")
             a.set_xlabel("P(z < z_lo) threshold (1: no cut)")
-        axes[0, c].set_title(f"z ~ {z}: contaminants (solid k = 1.0, dashed k = 1.25)", fontsize=9)
+        axes[0, c].set_title(f"z ~ {z}: contaminant fraction", fontsize=9)
         axes[0, c].set_ylim(0, 1.2)
         axes[1, c].set_ylim(0, 1)
         axes[2, c].set_ylim(0, 1.0)
