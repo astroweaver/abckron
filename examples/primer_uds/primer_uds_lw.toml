@@ -181,6 +181,7 @@ erode_pix = 101
 psf_half_pix = 50
 star_mag = [20.0, 26.0]
 star_concentration = [0.47, 0.53]
+star_min_snr = 50.0
 star_isolation_pix = 40.0
 min_stars = 5
 match_regularization = 1e-4

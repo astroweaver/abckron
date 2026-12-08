@@ -9,11 +9,12 @@ MINERVA, UNCOVER and GLIMPSE images (docs/inputs.md):
 2. Background: SEP background (mesh `background_mesh_pix`, 3 x 3 filter) on pixels outside the dilated SEP
    segments, subtracted per band (0 disables).
 3. PSFs from the field: sources in the reference band (the last of `bands`) with f(2 px) / f(5 px) in
-   `star_concentration`, magnitudes in `star_mag`, no brighter neighbor within `star_isolation_pix` and full
-   coverage around them are taken as unsaturated, isolated stars. Their stamps in each band are recentered (SEP
-   windowed centroid, cubic-spline shift), freed of their local background (sigma-clipped median of the outermost
-   15 pixels of the stamp), normalized by the flux within 10 pixels and median-combined with sigma clipping; the
-   PSF is normalized to unit sum in a (2 `psf_half_pix` + 1) pixel square.
+   `star_concentration`, magnitudes in `star_mag`, S/N within 10 pixels of at least `star_min_snr`, no
+   neighbor brighter than 5% of the star within `star_isolation_pix` and full coverage around them are taken as
+   unsaturated, isolated stars. Their stamps in each band are recentered (SEP windowed centroid, cubic-spline
+   shift), normalized by the flux within 10 pixels and median-combined with sigma clipping, with the pixels of
+   other sources' segments (reference band, dilated by 3 pixels) masked; the PSF is normalized to unit sum in a
+   (2 `psf_half_pix` + 1) pixel square. Faint stars and unmasked neighbors bias the PSF wings.
 4. Matching: every band is convolved with the Wiener kernel (photutils `make_wiener_kernel`, regularization
    `match_regularization`, Laplacian penalty) that takes its PSF to the reference band's; matched weights are
    1 / (kernel convolved with the error)**2.
@@ -48,7 +49,6 @@ from abckron.config import Config
 log = logging.getLogger(__name__)
 
 NORM_RADIUS_PIX = 10.0          # star stamps are normalized by their flux within this radius
-SKY_WIDTH_PIX = 15              # local background of a star stamp: its outermost annulus of this width
 STAR_BOX_HALF = 60              # full coverage required within this half size around a star
 
 
@@ -85,18 +85,24 @@ def subtract_background(sci: np.ndarray, wht: np.ndarray, mesh: int) -> tuple[np
                                             "background_p99": float(np.percentile(back[good], 99))}
 
 
-def find_stars(cfg: Config, sci: np.ndarray, wht: np.ndarray) -> dict[str, Any]:
-    """Unsaturated isolated stars on the f(2 px) / f(5 px) locus of the reference band."""
+def find_stars(cfg: Config, sci: np.ndarray, wht: np.ndarray) -> tuple[dict[str, Any], np.ndarray]:
+    """Unsaturated isolated stars on the f(2 px) / f(5 px) locus of the reference band, and the segmentation map
+    (SEP, 1.5 sigma) whose other segments are masked in the star stamps."""
     p = cfg.prepare
     err = np.where(wht > 0, 1 / np.sqrt(np.where(wht > 0, wht, 1)), 0.0)
     obj = sep.extract(sci.astype(np.float32), thresh=5, err=err.astype(np.float32), minarea=10, deblend_cont=1e-3)
+    _, seg = sep.extract(sci.astype(np.float32), thresh=1.5, err=err.astype(np.float32), minarea=5,
+                         segmentation_map=True)
     x, y = obj["x"], obj["y"]
     f2, _, _ = sep.sum_circle(sci, x, y, 2.0, subpix=5)
     f5, _, _ = sep.sum_circle(sci, x, y, 5.0, subpix=5)
+    f10, e10, _ = sep.sum_circle(sci, x, y, NORM_RADIUS_PIX, err=err, subpix=5)
     f12, _, _ = sep.sum_circle(sci, x, y, 12.0, subpix=5)
     mag = cfg.field.zeropoint_ab - 2.5 * np.log10(np.clip(f12, 1e-3, None))
     conc = f2 / np.clip(f5, 1e-9, None)
-    on = (conc > p.star_concentration[0]) & (conc < p.star_concentration[1]) & (mag > p.star_mag[0]) & (mag < p.star_mag[1])
+    snr = f10 / np.where(e10 > 0, e10, np.inf)
+    on = ((conc > p.star_concentration[0]) & (conc < p.star_concentration[1]) & (mag > p.star_mag[0])
+          & (mag < p.star_mag[1]) & (snr >= p.star_min_snr))
     ny, nx = sci.shape
     h, b = max(p.psf_half_pix + 6, STAR_BOX_HALF), STAR_BOX_HALF
     keep = []
@@ -110,28 +116,32 @@ def find_stars(cfg: Config, sci: np.ndarray, wht: np.ndarray) -> dict[str, Any]:
         if np.all(wht[yi - b:yi + b + 1, xi - b:xi + b + 1] > 0):
             keep.append(i)
     keep = np.array(keep, int)
-    return {"x": x[keep], "y": y[keep], "mag": mag[keep], "n_detected": int(len(obj)), "n_locus": int(on.sum())}
+    return ({"x": x[keep], "y": y[keep], "mag": mag[keep], "snr": snr[keep], "n_detected": int(len(obj)),
+             "n_locus": int(on.sum())}, seg)
 
 
-def build_psf(sci: np.ndarray, stars: dict[str, Any], half: int) -> tuple[np.ndarray, int]:
-    """Recentered, background-subtracted, normalized, sigma-clipped median of the star stamps (unit sum)."""
-    stamps = []
+def build_psf(sci: np.ndarray, stars: dict[str, Any], half: int, seg: np.ndarray) -> tuple[np.ndarray, int]:
+    """Recentered, normalized, sigma-clipped median of the star stamps with other segments masked (unit sum)."""
+    stamps, masks = [], []
     m = half + 5
-    yy, xx = np.mgrid[-half:half + 1, -half:half + 1]
-    sky_annulus = np.hypot(xx, yy) >= half - SKY_WIDTH_PIX
     for x, y in zip(stars["x"], stars["y"], strict=True):
         xi, yi = int(round(x)), int(round(y))
         big = np.ascontiguousarray(sci[yi - m:yi + m + 1, xi - m:xi + m + 1], dtype=np.float64)
+        s = seg[yi - m:yi + m + 1, xi - m:xi + m + 1]
+        other = binary_dilation((s > 0) & (s != s[m, m]), iterations=3).astype(np.float64)
         cx, cy, _ = sep.winpos(big, np.array([x - xi + m]), np.array([y - yi + m]), np.array([1.5]))
-        sh = nd_shift(big, (m - cy[0], m - cx[0]), order=3, mode="constant", cval=0.0)[5:-5, 5:-5]
-        sh = sh - float(np.ma.median(sigma_clip(sh[sky_annulus], sigma=3.0, maxiters=5)))
+        d = (m - cy[0], m - cx[0])
+        sh = nd_shift(big, d, order=3, mode="constant", cval=0.0)[5:-5, 5:-5]
+        mask = nd_shift(other, d, order=0, mode="constant", cval=0.0)[5:-5, 5:-5] > 0.5
         norm, _, _ = sep.sum_circle(np.ascontiguousarray(sh), np.array([float(half)]), np.array([float(half)]),
                                     np.array([NORM_RADIUS_PIX]), subpix=5)
         if norm[0] > 0:
             stamps.append(sh / norm[0])
+            masks.append(mask)
     if not stamps:
         raise ValueError("no star stamp for the PSF")
-    med = np.ma.median(sigma_clip(np.array(stamps), sigma=3.0, axis=0, maxiters=3), axis=0).filled(0.0)
+    cube = np.ma.array(np.array(stamps), mask=np.array(masks))
+    med = np.ma.median(sigma_clip(cube, sigma=3.0, axis=0, maxiters=3), axis=0).filled(0.0)
     return med / med.sum(), len(stamps)
 
 
@@ -165,7 +175,7 @@ def prepare(cfg: Config) -> Path:
     sci_ref, wht_ref, hdr = read_band(cfg, ref)
     header = WCS(hdr).celestial.to_header()
     sci_ref, bg = subtract_background(sci_ref, wht_ref, p.background_mesh_pix)
-    stars = find_stars(cfg, sci_ref, wht_ref)
+    stars, star_seg = find_stars(cfg, sci_ref, wht_ref)
     log.info("PSF stars: %d detections, %d on the locus, %d isolated", stars["n_detected"], stars["n_locus"],
              len(stars["x"]))
     if len(stars["x"]) < p.min_stars:
@@ -178,7 +188,7 @@ def prepare(cfg: Config) -> Path:
         else:
             sci, wht, _ = read_band(cfg, b)
             sci, info = subtract_background(sci, wht, p.background_mesh_pix)
-        psf, n_used = build_psf(sci, stars, p.psf_half_pix)
+        psf, n_used = build_psf(sci, stars, p.psf_half_pix, star_seg)
         psfs[b], data[b] = psf, (sci, wht)
         fits.PrimaryHDU(psf.astype(np.float32)).writeto(out / f"{b}_psf.fits")
         c = float(p.psf_half_pix)

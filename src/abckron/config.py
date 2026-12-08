@@ -470,6 +470,7 @@ class PrepareConfig:
     psf_half_pix: int = 50                              # PSF side 2 psf_half_pix + 1
     star_mag: tuple[float, float] = (20.0, 26.0)        # PSF stars: AB magnitude range (12 px radius)
     star_concentration: tuple[float, float] = (0.47, 0.53)   # PSF stars: f(2 px) / f(5 px) range
+    star_min_snr: float = 50.0                          # PSF stars: S/N within 10 px at least this
     star_isolation_pix: float = 40.0                    # PSF stars: no neighbor brighter than 5% within this
     min_stars: int = 5
     match_regularization: float = 1e-4                  # Wiener kernel (Laplacian penalty)

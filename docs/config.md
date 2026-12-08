@@ -255,6 +255,7 @@ on a common pixel grid (`src/abckron/prepare.py`; docs/inputs.md). Needs photuti
 | `psf_half_pix` | `50` | PSF image side 2 psf_half_pix + 1 |
 | `star_mag` | `[20.0, 26.0]` | PSF stars: AB magnitude within 12 pixels |
 | `star_concentration` | `[0.47, 0.53]` | PSF stars: f(2 px) / f(5 px) in the reference band (NIRCam LW at 0.04" per pixel) |
+| `star_min_snr` | `50.0` | PSF stars: S/N of the flux within 10 pixels in the reference band; fainter stars add noise and background errors to the PSF wings |
 | `star_isolation_pix` | `40.0` | PSF stars: no detection brighter than 5% of the star within this distance |
 | `min_stars` | `5` | fewer PSF stars is an error |
 | `match_regularization` | `1e-4` | regularization of the Wiener matching kernel (photutils `make_wiener_kernel`, Laplacian penalty) |
@@ -318,7 +319,7 @@ Design R: steep counts and a broad size-magnitude relation; set `mag` to the fie
 | `n_sersic_weights` | `[0.55, 0.3, 0.15]` | weights of the Sersic-index ranges |
 | `n_sersic_ranges` | `[[0.8, 1.5], [1.5, 2.5], [2.5, 4.0]]` | uniform ranges of the Sersic index |
 | `q` | `[0.25, 1.0]` | uniform axis-ratio range |
-| `large_frac` | `0.0` | fraction of the galaxies drawn instead with r_e log-uniform in `large_re_arcsec` (oversamples large galaxies so the lookup has look-alikes for them; the closure weights use the mixture density, so the weighted population is unchanged) |
+| `large_frac` | `0.0` | fraction of the galaxies drawn instead with r_e log-uniform in `large_re_arcsec` (oversamples large galaxies so the lookup has look-alikes for them; the closure weights use the mixture density, so the weighted population is unchanged). Leave at 0 unless the R sample lacks large galaxies: `flag_lookup_sparse` set for many real sources with a large Kron / u at low S/N, or a size curve in the report that falls with r_e. |
 | `large_re_arcsec` | `[0.3, 1.5]` | r_e range of the large-galaxy component |
 
 ### [inject.T]

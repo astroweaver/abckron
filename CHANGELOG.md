@@ -11,7 +11,9 @@
   galaxies in the lookup.
 - `abckron prepare` (`[prepare]`, extra `abckron[prepare]` with photutils >= 3.0): the prepared images from one
   science and one weight image per band, with PSFs stacked from unsaturated isolated stars in the field (no PSF
-  files or release catalog needed).
+  files or release catalog needed). PSF stars need S/N >= `star_min_snr` (50) within 10 pixels, and other
+  sources' segments are masked in the star stamps; the PRIMER-UDS F444W-matched PSF then agrees with the MINERVA one
+  to 1-3% in EE(r) / EE(1.4") at every radius.
 - `examples/primer_uds/`: a worked example on public data. `get_dja_cutout.py` streams a 4096 x 4096 pixel section
   of the DJA PRIMER-UDS mosaics (about 4.3 GB read, 0.4 GB written), then `abckron prepare` and `abckron run-all`.
 - README: the eight example sources, the measurement definitions and the limitations of the method report.
