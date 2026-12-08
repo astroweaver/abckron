@@ -43,7 +43,7 @@ Products: `runs/calibrate/vNN/model.json`, `runs/apply/vNN/totals.fits`, `runs/r
 ## Expected results
 
 On an Apple M-series laptop with eight workers, `abckron run data/cutouts --out primer-uds` takes about 12
-minutes (preparation 24 s, each set of 96,000 injections 4.6 minutes). The run of 2026-12-08 (abckron 0.4.2) gave:
+minutes (preparation 24 s, each set of 96,000 injections 4.6 minutes). The run of 2026-12-08 (abckron 0.4.3) gave:
 
 - `prepare`: 5 PSF stars (S/N >= 50, F444W 22.3-24.8 mag); 84% of the section valid.
 - noise model: 5-sigma point-source depth 28.97 AB in the 0.20" aperture.

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.3 (2026-12-08)
+
+- Injections about 2x faster (R trials 17 instead of 37 ms in one process): the central pixels of a Sersic source
+  are integrated with a vectorized adaptive Gauss-Kronrod rule, the oversampled grid is evaluated only where a
+  pixel's midpoint error could exceed 1e-10 of the total, and the two PSF convolutions share one transform. On 2,500
+  trials of the PRIMER-UDS example the detections are identical and every output column agrees to 2e-4.
+- `abckron run -c CONFIG` replaces `abckron run-all` (same options; prepares the images first if `[prepare] bands`
+  is set).
+- `abckron run IMAGES` reads the image unit from BUNIT and refuses pixel scales other than 0.04".
+- `[prepare] valid_weight_fraction` defaults to 0.2 (was 0.5, which dropped the shallower parts of mosaics whose depth
+  varies by visit overlap); `prepare.json` records the `[prepare]` settings, and `abckron run` refuses to reuse
+  prepared images made with other settings.
+- The PRIMER-UDS example with `abckron run data/cutouts`: 11.6 minutes on eight cores (21.4 before).
+
 ## 0.4.2 (2026-12-08)
 
 - The calibrated model is written as `model.json` (previously `ebmodel.json`; older files still load).
@@ -15,18 +29,11 @@
   sources' segments are masked in the star stamps; the PRIMER-UDS F444W-matched PSF then agrees with the MINERVA one
   to 1-3% in EE(r) / EE(1.4") at every radius.
 - `examples/primer_uds/`: a worked example on public data. `get_dja_cutout.py` streams a 4096 x 4096 pixel section
-  of the DJA PRIMER-UDS mosaics (about 4.3 GB read, 0.4 GB written), then `abckron run`.
+  of the DJA PRIMER-UDS mosaics (about 4.3 GB read, 0.4 GB written), then `abckron prepare` and `abckron run-all`.
 - README: the eight example sources, the measurement definitions and the limitations of the method report.
 - `abckron run IMAGES [--catalog CAT] [--out DIR]`: totals for a field in one command (per-band or prepared
   images; configuration written from the template, the image size, the depth and the catalog).
 - Progress: injections log percent done, rate and time left; the steps are numbered; prepare logs its stages.
-- Injections about 2x faster (R trials 17 instead of 37 ms in one process): the central pixels of a Sersic source
-  are integrated with a vectorized adaptive Gauss-Kronrod rule, the oversampled grid is evaluated only where a
-  pixel's midpoint error could exceed 1e-10 of the total, and the two PSF convolutions share one transform. On 2,500
-  trials of the PRIMER-UDS example the detections are identical and every output column agrees to 2e-4.
-- `abckron run -c CONFIG` replaces `abckron run-all` (same options; prepares the images first if `[prepare] bands`
-  is set).
-
 ## 0.4.1 (2026-12-08)
 
 - A diagnostic report (HTML and PNG figures) is written by default: `abckron apply` writes `OUT_report/` (skip
