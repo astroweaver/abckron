@@ -10,7 +10,9 @@ What the script does:
    the injections use, matched by position (3 px) to the DJA PRIMER-UDS photometric-redshift catalog cut to the same
    section (catalog/, 0.5" aperture fluxes in 22 bands and EAZY redshifts). Each detection counts with its probability
    P(z_lo <= z < z_hi) from DJA's p(z) = exp(-chi2(z) / 2) (column pz_cdf, see catalog/add_pz_cdf.py): a faint galaxy
-   with a broad p(z) counts in part (--z-select pz, the default). --z-select peak counts the detections whose z_phot,
+   with a broad p(z) counts in part (--z-select pz, the default). Galaxies whose p(z) peak lies below z_lo - 1
+   (--low-z-cut) are dropped: low-redshift galaxies whose p(z) has a tail into the bin, which otherwise add a
+   probability of 1-2% each, hundreds of times. --z-select peak counts the detections whose z_phot,
    the peak of p(z), lies in the bin: faint z ~ 6 galaxies have broad or double-peaked p(z) whose peak often lies
    outside the bin, and that selection loses up to 60% of them.
 2. Catalog threshold. A detection enters only if the DJA catalog has it, with a redshift. The fraction of S/N >= 5
@@ -171,11 +173,14 @@ def detections(st: dict, cfg, model) -> Table:
     return out
 
 
-def sample_weights(det: Table, z_lo: float, z_hi: float, how: str) -> np.ndarray:
+def sample_weights(det: Table, z_lo: float, z_hi: float, how: str, low_z_cut: float | None = None) -> np.ndarray:
     """Weight of each detection in the redshift bin: P(z in bin) (pz) or 1 if z_phot is in the bin (peak); 0 if the
-    DJA catalog does not have it."""
+    DJA catalog does not have it. With low_z_cut, pz drops the galaxies whose p(z) peak lies below z_lo - low_z_cut:
+    low-redshift galaxies whose p(z) has a tail into the bin."""
     if how == "pz":
         w = p_in_bin(np.asarray(det["pz_cdf"], float), det.meta["z_cdf"], z_lo, z_hi)
+        if low_z_cut is not None:
+            w = np.where(np.asarray(det["z_phot"], float) >= z_lo - low_z_cut, w, 0.0)
     else:
         z = np.asarray(det["z_phot"], float)
         w = ((z >= z_lo) & (z < z_hi)).astype(float)
@@ -219,7 +224,7 @@ def run_redshift(zbin: int, det: Table, injections: dict, cfg, model, area_sr: f
     z_lo, z_hi = zc["z_lo"], zc["z_hi"]
     z_mid = 0.5 * (z_lo + z_hi)
     volume = float((COSMO.comoving_volume(z_hi) - COSMO.comoving_volume(z_lo)).to(u.Mpc**3).value * area_sr / (4 * np.pi))
-    w = sample_weights(det, z_lo, z_hi, args.z_select)
+    w = sample_weights(det, z_lo, z_hi, args.z_select, args.low_z_cut if args.low_z_cut >= 0 else None)
     m_lw = np.asarray(det["m_lw"], float)
     M_UV = np.asarray(det[f"m_uv_{zc['uv_band']}"], float) - dm_k(z_mid)
     keep = w > 1e-3
@@ -292,7 +297,7 @@ def run_redshift(zbin: int, det: Table, injections: dict, cfg, model, area_sr: f
         diag["no catalog fraction in the transfer"] = summarize(
             *fit_lf(counts, T_raw, volume, z_mid, color, anchor, start)[:2])
         other = "peak" if args.z_select == "pz" else "pz"
-        w2 = sample_weights(det, z_lo, z_hi, other)
+        w2 = sample_weights(det, z_lo, z_hi, other, args.low_z_cut if args.low_z_cut >= 0 else None)
         diag[f"--z-select {other} ({w2.sum():.0f} galaxies)"] = summarize(
             *fit_lf(np.histogram(m_lw, bins=O_EDGES, weights=w2)[0], T, volume, z_mid, color, anchor, start)[:2])
         res["diagnostics"] = diag
@@ -371,6 +376,9 @@ def main() -> None:
     ap.add_argument("--z", type=int, nargs="+", choices=sorted(REDSHIFT), default=[6])
     ap.add_argument("--z-select", choices=("pz", "peak"), default="pz",
                     help="count detections by P(z in bin) (pz, default) or by z_phot, the p(z) peak, in the bin (peak)")
+    ap.add_argument("--low-z-cut", type=float, default=1.0,
+                    help="with --z-select pz, drop galaxies whose z_phot (p(z) peak) is below z_lo - LOW_Z_CUT "
+                         "(default 1.0; a negative value keeps all)")
     ap.add_argument("--anchor-n", type=int, default=ANCHOR_N,
                     help=f"the brightest {ANCHOR} bins added to the likelihood (default {ANCHOR_N})")
     ap.add_argument("--diagnostics", action="store_true",
@@ -396,7 +404,7 @@ def main() -> None:
     results = [run_redshift(z, det, injections, cfg, model, area_sr, args) for z in args.z]
     tag = "".join(str(z) for z in args.z)
     plot_all(results, area_sr * (180 / np.pi * 60) ** 2, args.z_select, args.out / f"uvlf_z{tag}.png")
-    out = {"z_select": args.z_select, "n_detected_snr5": len(det), "n_in_dja_with_z": int(np.sum(det["matched"])),
+    out = {"z_select": args.z_select, "low_z_cut": args.low_z_cut, "n_detected_snr5": len(det), "n_in_dja_with_z": int(np.sum(det["matched"])),
            "bins": [{k: v for k, v in r.items() if k != "_plot"} for r in results]}
     (args.out / f"uvlf_z{tag}.json").write_text(json.dumps(out, indent=1))
 

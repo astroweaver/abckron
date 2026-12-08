@@ -166,7 +166,7 @@ python ../completeness/uv_lf_photoz.py primer-uds --z 6 7 8 --out uv_lf
 
 *Top: UV LFs of the section. Filled circles: N / (V dM C f) per 0.5 mag bin of M_UV, where C f >= 50%; open circles:
 C f < 50%. Blue: forward-model fit and its 68% region. Open squares: the Bouwens+21 bins that anchor the bright end.
-Literature: Bouwens+21, Bouwens+22, and Adams+24 at z ~ 8 (bins and fits). Bottom: summed P(z) per 0.25 mag of
+Literature: Bouwens+21, Bouwens+22, and Adams+24 at z ~ 8 (bins and fits). Bottom: summed P(z) (without galaxies whose p(z) peak lies below z_lo - 1) per 0.25 mag of
 observed LW magnitude. Solid black: ABC-Kron total. Dashed black: SExtractor Kron total of the same galaxies. Blue:
 best-fit forward model. Green: the Bouwens+21 LF through the same transfer. Dashed gray: best-fit intrinsic LF.*
 
@@ -179,6 +179,9 @@ Sample.
   (`catalog/`); 3,940 have a match with a redshift.
 - Each matched detection carries the weight w = P(z_lo <= z < z_hi), from DJA's p(z) = exp(-chi2(z) / 2) of the EAZY
   fit (`catalog/add_pz_cdf.py`). This p(z) reproduces DJA's z_phot and its percentiles; it has no magnitude prior.
+- Galaxies whose p(z) peak (z_phot) lies below z_lo - 1 get w = 0 (`--low-z-cut 1`). Without this cut, hundreds of
+  low-redshift galaxies with a p(z) tail into the bin each add 1-2%: 62 of the 101 at z ~ 6, 38 of 60 at z ~ 7 and
+  31 of 37 at z ~ 8.
 - The bins are 5.5-6.5, 6.5-7.5 and 7.5-8.5. N is the sum of w over the detections.
 
 UV magnitude of each galaxy. The LW total is ABC-Kron's; the UV color is that of DJA's 0.5" apertures, in F115W at
@@ -235,39 +238,41 @@ z ~ 8 also Adams+24 (JWST) bins and its double power law.
 
 | | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
-| N (summed P(z)) | 101.5 | 60.1 | 36.7 |
-| N predicted by Bouwens+21 through the same transfer | 79.7 | 30.2 | 7.2 |
-| M* | -20.84 [-21.34, -20.48] | -21.03 [-21.71, -20.51] | -20.38 [-20.98, -19.87] |
-| alpha | -1.85 [-2.16, -1.57] | -2.09 [-2.40, -1.72] | -2.49 [-2.94, -1.99] |
-| log phi* (Mpc^-3) | -3.09 [-3.60, -2.72] | -3.38 [-4.03, -2.81] | -3.16 [-3.82, -2.59] |
+| N (summed P(z), z_phot >= z_lo - 1) | 67.9 | 43.0 | 18.0 |
+| N predicted by Bouwens+21 through the same transfer | 77.5 | 28.1 | 7.2 |
+| M* | -20.73 [-21.20, -20.33] | -20.69 [-21.37, -20.24] | -20.83 [-21.63, -20.27] |
+| alpha | -1.62 [-1.95, -1.28] | -1.75 [-2.17, -1.30] | -2.54 [-2.94, -2.05] |
+| log phi* (Mpc^-3) | -3.03 [-3.53, -2.66] | -3.06 [-3.65, -2.60] | -3.84 [-4.72, -3.19] |
 | Bouwens+21: M*, alpha, log phi* | -20.93, -1.93, -3.29 | -21.15, -2.06, -3.72 | -20.93, -2.23, -4.05 |
 
 68% ranges in brackets.
 
-- At z ~ 6 the fit agrees with Bouwens+21 within the errors, and the counts are 1.3 times the prediction.
-- At z ~ 7 the slope agrees with Bouwens+21, but the counts are 2 times the prediction.
-- At z ~ 8 the counts are 5 times the prediction. 32 of the 37 lie at m_LW > 27.5, where p(z) is broad.
+- At z ~ 6 the counts are 0.88 times the Bouwens+21 prediction, and the faint end is flatter (alpha -1.62 against
+  -1.93, at the edge of the 68% range). The cut also removes real z ~ 6 galaxies whose double-peaked p(z) peaks at
+  low redshift.
+- At z ~ 7 and z ~ 8 the counts are 1.5 and 2.5 times the prediction. The remaining excess comes from galaxies whose
+  p(z) peak lies within 1 of the bin, mostly the bin below.
 
-This pattern is expected from summing a p(z) without a magnitude prior: faint galaxies at lower redshift each add a
-fraction of their probability at z ~ 7-8. With DJA's magnitude prior applied (EAZY rerun with DJA's
-setup), the sums are 90, 46 and 16, still above Bouwens+21. One 6 arcmin^2 field also has a cosmic variance of tens of percent. The z ~ 8 bin has few galaxies and
-should be read as an upper envelope.
+The low-z cut alone therefore reproduces neither the normalization nor the faint-end slope at every redshift. That
+needs the completeness and the contamination of the redshift selection, which the next section measures. One
+6 arcmin^2 field also has a cosmic variance of tens of percent.
 
 `--diagnostics` refits each redshift with variants of the model (alpha, 68% ranges in brackets):
 
 | fit | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
-| default | -1.85 [-2.16, -1.57] | -2.09 [-2.40, -1.72] | -2.49 [-2.94, -1.99] |
-| transfer of the calibration injections | -1.86 | -2.10 | -2.43 |
-| SExtractor Kron totals, their own transfer | -1.58 [-1.91, -1.25] | -1.75 [-2.17, -1.29] | -2.37 |
-| completeness only (no magnitude scatter) | -1.46 [-1.74, -1.16] | -1.54 [-1.89, -1.15] | -1.35 |
-| no catalog fraction f | -1.62 | -1.80 | -2.01 |
-| z_phot (p(z) peak) in the bin instead of P(z) | -1.47 (57 galaxies) | -2.08 (80) | -2.90 (20) |
+| default | -1.62 [-1.95, -1.28] | -1.75 [-2.17, -1.30] | -2.54 [-2.94, -2.05] |
+| transfer of the calibration injections | -1.63 | -1.75 | -2.53 |
+| SExtractor Kron totals, their own transfer | -1.33 [-1.68, -0.95] | -1.34 [-1.82, -0.73] | -2.33 |
+| completeness only (no magnitude scatter) | -1.29 [-1.63, -0.95] | -1.28 [-1.76, -0.77] | -1.69 |
+| no catalog fraction f | -1.42 | -1.48 | -2.16 |
+| z_phot (p(z) peak) in the bin instead of P(z) | -1.46 (57 galaxies) | -2.05 (80) | -2.90 (20) |
 
-- The transfer of ABC-Kron's own totals steepens alpha (by -0.4 at z ~ 6), so ABC-Kron's correction for magnitude
+- The transfer of ABC-Kron's own totals steepens alpha (by -0.3 at z ~ 6), so ABC-Kron's correction for magnitude
   scatter is not applied twice.
 - Selecting on the p(z) peak loses faint z ~ 6 galaxies whose p(z) is broad or has two peaks. At M_UV = -18.75 and
-  -18.25 it keeps 6 and 9 galaxies, where Bouwens+21 predicts 16 and 20 and the summed P(z) gives 19 and 17.
+  -18.25 it keeps 6 and 9 galaxies, where Bouwens+21 predicts 16 and 19 and the summed P(z) with the low-z cut gives 11
+  and 10.
 
 ### The photo-z selection function
 
