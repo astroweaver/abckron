@@ -464,7 +464,7 @@ class PrepareConfig:
     bands: tuple[str, ...] = ()                         # the last band is the PSF-matching target (reddest)
     unit_njy: float = 10.0                              # science unit in nJy (DJA mosaics: 10 nJy)
     background_mesh_pix: int = 256                      # SEP background mesh; 0: no background subtraction
-    valid_weight_fraction: float = 0.5                  # valid: binned reference weight >= this x its 99th percentile
+    valid_weight_fraction: float = 0.2                  # valid: binned reference weight >= this x its 99th percentile
     valid_bin_pix: int = 16
     erode_pix: int = 101                                # erosion of the valid mask (pixels)
     psf_half_pix: int = 50                              # PSF side 2 psf_half_pix + 1

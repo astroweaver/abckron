@@ -137,7 +137,7 @@ input_pattern = "{band}_{kind}.fits"  # file names; kind is "sci" or "wht"
 bands = []                            # e.g. ["f277w", "f356w", "f444w"]; the last one is the PSF-matching target
 unit_njy = 10.0                       # science unit in nJy (DJA mosaics: 10 nJy)
 background_mesh_pix = 256             # SEP background mesh; 0: none
-valid_weight_fraction = 0.5           # valid pixels: binned reference weight >= this x its 99th percentile
+valid_weight_fraction = 0.2           # valid pixels: binned reference weight >= this x its 99th percentile
 valid_bin_pix = 16
 erode_pix = 101
 psf_half_pix = 50                     # PSF side 101 pixels

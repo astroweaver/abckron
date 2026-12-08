@@ -191,7 +191,10 @@ def run_field(images: str | Path, catalog: str | Path | None = None, out: str | 
     log.info("[1/4] configuration for %s (out: %s, %d workers)", images, out, workers)
     cfg, needs_prepare = build_config(images, out, name, catalog, bands, workers)
     if needs_prepare:
-        if (cfg.image_path("kron").parent / "prepare.json").exists():
+        record = cfg.image_path("kron").parent / "prepare.json"
+        if record.exists():
+            if json.loads(record.read_text()).get("config") != cfg.to_dict()["prepare"]:
+                raise ValueError(f"{record.parent} was prepared with other [prepare] settings; use a new --out")
             log.info("[2/4] prepared images exist in %s; reused", cfg.path(cfg.images.dir))
         else:
             from abckron.prepare import prepare

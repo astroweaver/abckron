@@ -260,7 +260,7 @@ def prepare(cfg: Config) -> Path:
     write_image(out / im.segmap_noise, seg.astype(np.int32), header, "label", "SEP detection on the detection image")
     clean = (valid > 0) & ~binary_dilation(seg > 0, iterations=5)
     snr = np.where(opterr > 0, optavg / np.where(opterr > 0, opterr, 1), 0.0)
-    record = {"bands": bands, "reference_band": ref, "stars": {k: (v.tolist() if isinstance(v, np.ndarray) else v)
+    record = {"config": cfg.to_dict()["prepare"], "bands": bands, "reference_band": ref, "stars": {k: (v.tolist() if isinstance(v, np.ndarray) else v)
                                                                for k, v in stars.items()},
               "valid_fraction": float(valid.mean()), "detection_pixel_noise_ratio": float(mad_std(snr[clean])),
               "kron_err_median_valid": float(np.median(merr[valid > 0])) if valid.any() else float("nan"),

@@ -249,7 +249,7 @@ on a common pixel grid (`src/abckron/prepare.py`; docs/inputs.md). Needs photuti
 | `bands` | `[]` | bands to stack; the last one is the PSF-matching target and the band in which PSF stars are selected |
 | `unit_njy` | `10.0` | unit of the science images in nJy; weights are divided by its square |
 | `background_mesh_pix` | `256` | SEP background mesh (3 x 3 filter) on pixels outside dilated sources; 0 disables the subtraction |
-| `valid_weight_fraction` | `0.5` | valid pixels: all bands have data and the binned median weight of the reference band is at least this fraction of its 99th percentile |
+| `valid_weight_fraction` | `0.2` | valid pixels: all bands have data and the binned median weight of the reference band is at least this fraction of its 99th percentile |
 | `valid_bin_pix` | `16` | bin size of that median |
 | `erode_pix` | `101` | erosion of the valid mask (pixels) |
 | `psf_half_pix` | `50` | PSF image side 2 psf_half_pix + 1 |
