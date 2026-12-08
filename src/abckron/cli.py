@@ -299,12 +299,14 @@ def parser() -> argparse.ArgumentParser:
     from abckron.calibrate import add_calibrate_parser
     from abckron.inject.run import add_inject_parser
     from abckron.inject.templates import add_templates_parser
+    from abckron.prepare import add_prepare_parser
     from abckron.pipeline import add_pipeline_parsers
     from abckron.plot import add_plot_parser
     from abckron.report import add_report_parser
     from abckron.validate import add_validate_parser
     add_inject_parser(sub)
     add_templates_parser(sub)
+    add_prepare_parser(sub)
     add_calibrate_parser(sub)
     add_validate_parser(sub)
     add_plot_parser(sub)

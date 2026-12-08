@@ -19,7 +19,7 @@ dependencies = [
 [project.optional-dependencies]
 test = ["pytest>=7"]
 plots = ["matplotlib>=3.7"]
-prepare = ["photutils>=1.9"]
+prepare = ["photutils>=3.0"]
 
 [project.scripts]
 abckron = "abckron.cli:main"

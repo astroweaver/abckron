@@ -9,6 +9,12 @@
 - `[inject.R] large_frac`, `large_re_arcsec`: draw a fraction of the R injections with log-uniform r_e (default 0, off). The
   closure weights use the mixture density, so the weighted population is unchanged; this adds look-alikes for large
   galaxies in the lookup.
+- `abckron prepare` (`[prepare]`, extra `abckron[prepare]` with photutils >= 3.0): the prepared images from one
+  science and one weight image per band, with PSFs stacked from unsaturated isolated stars in the field (no PSF
+  files or release catalog needed).
+- `examples/primer_uds/`: a worked example on public data. `get_dja_cutout.py` streams a 4096 x 4096 pixel section
+  of the DJA PRIMER-UDS mosaics (about 4.3 GB read, 0.4 GB written), then `abckron prepare` and `abckron run-all`.
+- README: the eight example sources, the measurement definitions and the limitations of the method report.
 
 ## 0.4.1 (2026-12-08)
 

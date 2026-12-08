@@ -60,7 +60,7 @@ at S/N >= 7 (S/N >= 20 where marked) whose total differs from the true total by 
 | real galaxies re-injected (48,000 trials per field) | SExtractor Kron | 4.28 | 12.78 | 4.21 | 0.12 |
 | | ABC-Kron | 0.15 | 1.50 | 0.22 | 0.22 |
 
-SExtractor Kron is the Kron flux with the PSF correction of the aperpy v1.2 catalogs. The real galaxies are
+SExtractor Kron is the Kron flux divided by the EE at the Kron radius, floored at the aperture total. The real galaxies are
 isolated galaxies of S/N >= 20 cut from the images, dimmed by factors of 2-8, reduced in size accordingly and
 injected at random positions.
 

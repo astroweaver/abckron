@@ -1,75 +1,147 @@
 # abckron
 
-Total fluxes of sources in JWST imaging catalogs, estimated by approximate Bayesian computation (ABC) on
-source injections into the same images. The method is called ABC-Kron.
+Total fluxes of sources in JWST NIRCam catalogs, estimated by approximate Bayesian computation (ABC) with
+local-linear regression adjustment ([Beaumont, Zhang & Balding 2002, Genetics 162,
+2025](https://doi.org/10.1093/genetics/162.4.2025)) on artificial sources injected into the same image. The method
+is called ABC-Kron. The injections are simulations from the source population of the field; eight measurements of
+each source serve as summary statistics; the 100 injections nearest to a source in these measurements form the
+accepted sample, which a local-linear regression adjusts to the measurements of the source.
 
-![Fraction of sources with totals 4x and 2x too bright at S/N >= 7, per field](docs/images/rates.png)
-
-*Fraction of sources whose total flux is more than 4 or 2 times the true value, at S/N >= 7, for the SExtractor
-Kron total (Kron flux with a PSF correction, as in the aperpy v1.2 catalogs) and for ABC-Kron. Sersic sources
-injected into the MINERVA UDS, UNCOVER and GLIMPSE NIRCam LW images; none of these injections were used to
-calibrate ABC-Kron. Pooled over the three fields: 5.1% and 14.0% (SExtractor Kron), 0.19% and 1.6% (ABC-Kron).*
+Regressing the true flux on the measurements over a simulated population estimates the posterior median under that
+population, so that flux boosting by noise, light from neighbors and light missed in the outskirts of extended
+galaxies are calibrated on sources of known flux. In injection tests on three fields, the fraction of sources at
+S/N >= 7 whose total flux is more than 4 times too high drops from 5.12% for the SExtractor Kron total to 0.19%,
+and the fraction more than 2 times too high from 14.01% to 1.59%.
 
 ## Method
 
 Two flux measurements of each source are used:
 
-- u, the point-source total: the flux in a small circular aperture divided by the encircled energy (EE) of the
-  PSF at that radius. Its noise is small and nearly Gaussian, but it misses the outer light of extended sources.
-- v, the Kron total: the flux in the Kron ellipse divided by the EE at the Kron radius. It includes the outer
-  light, but its errors are large and skewed to high values by light from neighbors and by noise.
+- u, the aperture flux: the flux in a small circular aperture divided by the encircled energy (EE) of the PSF in
+  that aperture, i.e. the total flux of a point source. Its noise is small and nearly Gaussian, but it
+  underestimates the total flux of extended sources.
+- v, the Kron flux: the flux in the Kron ellipse divided by the EE at the Kron radius. It includes most of the flux
+  of extended sources, but it is noisier, and its errors have a long tail toward overestimates, caused by flux from
+  neighbors and by noise that enlarges the Kron aperture.
 
-<p align="center"><img src="docs/images/ex_B.png" width="260" alt="isolated galaxy with the reference aperture and the Kron ellipse"></p>
+<p align="center"><img src="docs/images/ex_A_plain.png" width="300" alt="isolated galaxy with the reference aperture, the Kron ellipse and 2 R_K"></p>
 
-*u is measured in the orange circle and v in the dashed Kron ellipse. Blue: the source's segment; red: other
-segments.*
+*Figure 1. u is measured in the orange circle, v in the dashed Kron ellipse (R_K). Dotted: 2 R_K. Blue outline: the
+source's segment; red: other segments.*
 
-The total flux is T = c u, where c = T / u is 1 for a point source and larger for extended sources. ABC-Kron
-estimates c by ABC with local-linear regression adjustment ([Beaumont, Zhang & Balding 2002, Genetics 162,
-2025](https://doi.org/10.1093/genetics/162.4.2025)):
+The total flux is T = u c, where c = T / u is the aperture correction: c = 1 for a point source and c > 1 for an
+extended source. c is estimated by ABC:
 
-1. Sersic sources are injected into the images and detected and measured in the same way as the real sources.
-   The injections are weighted so that their population matches the real catalog; this weighted population is
-   the prior.
-2. Each source is summarized by eight measured quantities: the magnitude and S/N of u, log v/u, the concentration
-   log f(0.20")/f(0.48"), and four crowding measures (asymmetric light in an annulus around the Kron aperture,
-   the fraction of the Kron aperture covered by other segments, the distance to the nearest other segment, and
-   the asymmetric light within the source's own segment).
-3. The 100 injections nearest to the source in these quantities are selected.
-4. Within those 100, log c is regressed linearly on the summary quantities and each value is shifted to the
-   source's. The adjusted values sample the posterior of c. The total is u times their median, and the error
-   follows from their 16th and 84th percentiles.
+| ABC step | In ABC-Kron |
+|---|---|
+| draw from the prior and simulate data | 96,000 injections per field (Sersic galaxies and point sources at random positions in the image), weighted so that the distributions of their measured properties match those of the real catalog |
+| summary statistics | the eight measurements below, made in the same way for injections and real sources, each scaled by its robust standard deviation |
+| accept simulations close to the observed summaries | the 100 injections nearest to the source in the scaled measurements (Euclidean distance, not position on the sky) |
+| regression adjustment | a weighted linear regression of log c on the measurements within the 100 shifts each injection's log c to the measurements of the source |
+| posterior | T = u times the weighted median of the adjusted c; error = half their 16-84% range, with a 1% systematic error of u added in quadrature |
 
-Because the injections carry their true fluxes, the corrections for flux boosting near the detection limit, for
-light outside the aperture and for light from neighbors come from the data, without a separate model for each.
+The prior is the injected population, so the accuracy of the estimate depends on how well the injections represent
+the real sources (see Limitations).
 
-![Posterior of c for four example sources](docs/images/neighbors.png)
+### Eight example sources
 
-*Posterior of c (gray: the 100 adjusted injections) for the four injected sources shown below. Blue: ABC-Kron
-estimate and 16th-84th percentile range; black: true c; red: c from the Kron flux.*
+Injected sources in the MINERVA UDS LW image. A-D are isolated sources, for which the estimates agree. In E-H the
+Kron total is too high, because of light from neighbors or noise. Orange circle: reference aperture of u; dashed
+ellipse: Kron aperture (R_K); dotted ellipse: 2 R_K, the outer edge of the annulus in which zeta_K is measured; blue
+outline: the source's segment; red: other segments. All stamps have the same stretch in units of the pixel noise.
+Under each stamp: the source's measurements (red: outside the range of 90% of the injections at S/N >= 5) and
+c = T / u, true, from the Kron flux and from ABC-Kron. Below: S/N, true total and estimated / true total.
 
 <table>
 <tr>
-<td align="center"><img src="docs/images/ex_B.png" width="190"><br><b>B. Isolated galaxy</b></td>
-<td align="center"><img src="docs/images/ex_D.png" width="190"><br><b>D. Neighbor light in the Kron ellipse</b></td>
-<td align="center"><img src="docs/images/ex_A.png" width="190"><br><b>A. Compact source near a neighbor</b></td>
-<td align="center"><img src="docs/images/ex_C.png" width="190"><br><b>C. Faint extended galaxy</b></td>
+<td align="center"><img src="docs/images/ex_A.png" width="200"><br><b>A. Isolated galaxy</b></td>
+<td align="center"><img src="docs/images/ex_B.png" width="200"><br><b>B. Point source</b></td>
+<td align="center"><img src="docs/images/ex_C.png" width="200"><br><b>C. Bright extended galaxy</b></td>
+<td align="center"><img src="docs/images/ex_D.png" width="200"><br><b>D. Faint extended galaxy</b></td>
 </tr>
 <tr>
-<td>S/N 35, true total 91.9 nJy. SExtractor Kron 0.93, ABC-Kron 0.94 times the true total.</td>
-<td>S/N 21, true total 37.2 nJy. SExtractor Kron 2.82, ABC-Kron 0.88. The Kron ellipse includes the halo of the
-bright neighbor at upper left. Injections with the same crowding measures have c near 1.2; the Kron flux gives
-3.0.</td>
-<td>S/N 11, true total 9.6 nJy. SExtractor Kron 2.85, ABC-Kron 1.15. Part of a neighbor lies inside the Kron
-ellipse.</td>
-<td>S/N 6.5, true total 28.1 nJy. SExtractor Kron 0.88, ABC-Kron 0.87.</td>
+<td>S/N 35, 91.9 nJy. SExtractor Kron 0.93, ABC-Kron 0.94.</td>
+<td>S/N 29, 23.7 nJy. SExtractor Kron 1.08, ABC-Kron 1.09. f(0.20")/f(0.48") = 0.59, the value of a point source.</td>
+<td>S/N 205, 2060 nJy. SExtractor Kron 0.98, ABC-Kron 1.00.</td>
+<td>S/N 6.5, 28.1 nJy. SExtractor Kron 0.88, ABC-Kron 0.87 (see Limitations).</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/ex_E.png" width="200"><br><b>E. Neighbor light in the Kron ellipse</b></td>
+<td align="center"><img src="docs/images/ex_F.png" width="200"><br><b>F. Crowded compact source</b></td>
+<td align="center"><img src="docs/images/ex_G.png" width="200"><br><b>G. Noise-enlarged Kron radius</b></td>
+<td align="center"><img src="docs/images/ex_H.png" width="200"><br><b>H. Neighbor light in the source's segment</b></td>
+</tr>
+<tr>
+<td>S/N 21, 37.2 nJy. SExtractor Kron 2.82, ABC-Kron 0.88. The Kron ellipse includes the halo of the bright neighbor at upper left (zeta_K = 12.7, 22% of the Kron aperture covered by other segments).</td>
+<td>S/N 11, 9.6 nJy. SExtractor Kron 2.85, ABC-Kron 1.15. The outskirts of a neighbor 0.33" away fall inside the Kron ellipse.</td>
+<td>S/N 9.8, 9.6 nJy. SExtractor Kron 2.01, ABC-Kron 1.20. Isolated, but noise enlarges the Kron radius of a compact source (Kron / u = 3.0).</td>
+<td>S/N 64, 205 nJy. SExtractor Kron 3.49, ABC-Kron 1.04. The deblending assigned part of the bright neighbor below to the source's segment (dipole / u = 1.6).</td>
 </tr>
 </table>
 
-*Injected galaxies in the MINERVA UDS LW image.*
+### Measurements
 
-Large galaxies of low surface brightness are underestimated at low S/N: at S/N 6-24, ABC-Kron recovers about 0.6
-of the flux of galaxies with r_e = 0.7" (SExtractor Kron: 0.84). See `docs/method.md`.
+| measurement | definition | sensitive to |
+|---|---|---|
+| m_u, log S/N | magnitude and S/N of u | brightness; flux boosting by noise |
+| log(Kron / u) | ratio of the Kron total to u | source extent; neighbor flux inside the Kron aperture |
+| log(f_D020 / f_D048) | ratio of the fluxes in apertures of 0.20" and 0.48" diameter | central concentration; separates point sources from compact galaxies |
+| asinh zeta_K | amplitude of the dipole (m = 1) component of the flux in the annulus R_K to 2 R_K, excluding all segmented pixels, in units of the noise | flux from neighbors below the detection threshold, such as the wings of bright galaxies |
+| Kron masked fraction | fraction of the Kron aperture covered by segments of other sources | detected neighbors overlapping the Kron aperture |
+| log d_seg | distance to the nearest pixel of another segment | crowding |
+| asinh(dipole / u) | dipole moment of the flux in the source's own segment outside the reference aperture, divided by u | neighbor or halo flux assigned to the source's segment by the deblending |
+
+u is measured in the catalog's color aperture (`use_aper`, selected from the isophotal area); below S/N 20 its
+diameter is limited to 0.48". Where the local noise from the error map is below 0.3 times the field value, it is set to 0.3
+times the field value and the source is flagged.
+
+![Accepted injections of the eight example sources](docs/images/neighbors.png)
+
+*Figure 2. The 100 accepted injections of the eight example sources: weighted histogram of their c after the
+regression adjustment. Blue: ABC-Kron estimate and 16-84% range; red dotted: c from the Kron flux (v / u); black:
+true c. A-D: the accepted injections agree with the Kron flux. E-H: injections with similar crowding measurements
+or, for G, compact injections with a similar Kron / u at the same S/N, have c well below the Kron value. Each source
+is excluded from its own accepted injections.*
+
+## Results
+
+![Fraction of sources with totals 4x and 2x too high at S/N >= 7, per field](docs/images/rates.png)
+
+*Figure 3. Fraction of sources whose total flux is more than 4 or 2 times the true value, at S/N >= 7, for the
+SExtractor Kron total (Kron flux divided by the EE at the Kron radius, floored at the aperture total) and for
+ABC-Kron. Sersic and point-source injections into the MINERVA UDS, UNCOVER and GLIMPSE
+NIRCam LW images that were not used to build ABC-Kron. Pooled over the three fields: 5.12% and 14.01% (SExtractor
+Kron), 0.19% and 1.59% (ABC-Kron).*
+
+ABC-Kron underestimates more often: 1.95% of its totals at S/N >= 7 are more than 2 times too low, against 0.33% for
+the SExtractor Kron total, which takes the larger of the Kron and aperture totals.
+
+## Limitations
+
+**Large, faint galaxies.** Extended Sersic galaxies at true S/N 6-24 are recovered at 0.89, 0.81, 0.73, 0.62 and 0.40
+of their true flux for true r_e = 0.14, 0.24, 0.39, 0.71 and 1.4" (SExtractor Kron: 1.06, 1.01, 0.93, 0.84, 0.74).
+Few injections with similar measurements are large galaxies of low surface brightness: most accepted injections are
+smaller sources, or sources whose high Kron / u is due to neighbor flux, and these have lower c.
+
+<p align="center"><img src="docs/images/size_curve.png" width="480" alt="median estimated over true total against true half-light radius"></p>
+
+*Figure 4. Extended Sersic galaxies at true S/N 6-24, three fields: median ratio of estimated to true flux against
+true half-light radius.*
+
+![A large faint galaxy](docs/images/ex_large_1.png)
+
+*Figure 5. A galaxy with true r_e = 0.62" at true S/N 23 (MINERVA LW). Left: the Kron image with the injected galaxy,
+the reference aperture of u, the Kron radius and 2 r_e. Middle: the true curve of growth, with u, the Kron total,
+the SExtractor Kron total and ABC-Kron as fractions of the true total. Right: c of the 100
+accepted injections (16th, 50th and 84th percentiles 0.8, 1.3 and 2.1), against the true c = 3.4.*
+
+**Below S/N 5.** The median total is unbiased, but 9.1% of the sources at S/N 3-5 (17.4% at S/N 0-3) are
+underestimated by more than a factor of 2: at these S/N, faint extended and compact sources cannot be distinguished.
+
+**Input images.** Image defects that the injections do not reproduce are not corrected. In the UNCOVER and GLIMPSE
+mosaics the background around each galaxy is over-subtracted, by about 10% of the flux between 2 and 4 R_K.
+
+**Coverage.** Sources outside the range of the injections (1-2% of rows) are flagged with `flag_lookup_sparse`.
 
 ## Installation
 
@@ -123,6 +195,10 @@ totals = model.apply(measured)
 ```
 
 The column `cat_id` gives the row of the release catalog.
+
+`examples/primer_uds/` is a complete example on public data: it downloads a section of the DJA PRIMER-UDS
+mosaics, prepares the images with `abckron prepare` (PSFs from stars in the field, no release catalog needed) and
+runs the calibration.
 
 ## Output
 

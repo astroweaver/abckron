@@ -237,6 +237,28 @@ Thresholds of the output flags; no total depends on them. Read by apply.
 | `depth_below` | `0.3` | `flag_depth`: depth below this (or not finite) |
 | `prior_sparse_n_eff` | `5.0` | EB-Kron `flag_prior_sparse`: fewer than this many real sources with a Kron measurement effectively at the prior cell of the source |
 
+### [prepare]
+
+Settings of `abckron prepare`, which writes the images of `[images]` from one science and one weight image per band
+on a common pixel grid (`src/abckron/prepare.py`; docs/inputs.md). Needs photutils (`pip install abckron[prepare]`).
+
+| key | default | meaning |
+|---|---|---|
+| `input_dir` | `""` | directory of the band images, relative to the config file |
+| `input_pattern` | `"{band}_{kind}.fits"` | file names; `kind` is `sci` or `wht` |
+| `bands` | `[]` | bands to stack; the last one is the PSF-matching target and the band in which PSF stars are selected |
+| `unit_njy` | `10.0` | unit of the science images in nJy; weights are divided by its square |
+| `background_mesh_pix` | `256` | SEP background mesh (3 x 3 filter) on pixels outside dilated sources; 0 disables the subtraction |
+| `valid_weight_fraction` | `0.5` | valid pixels: all bands have data and the binned median weight of the reference band is at least this fraction of its 99th percentile |
+| `valid_bin_pix` | `16` | bin size of that median |
+| `erode_pix` | `101` | erosion of the valid mask (pixels) |
+| `psf_half_pix` | `50` | PSF image side 2 psf_half_pix + 1 |
+| `star_mag` | `[20.0, 26.0]` | PSF stars: AB magnitude within 12 pixels |
+| `star_concentration` | `[0.47, 0.53]` | PSF stars: f(2 px) / f(5 px) in the reference band (NIRCam LW at 0.04" per pixel) |
+| `star_isolation_pix` | `40.0` | PSF stars: no detection brighter than 5% of the star within this distance |
+| `min_stars` | `5` | fewer PSF stars is an error |
+| `match_regularization` | `1e-4` | regularization of the Wiener matching kernel (photutils `make_wiener_kernel`, Laplacian penalty) |
+
 ### [lookup]
 
 ABC-Kron (estimator `"lookup"`): total = u x c, with log10 c the weighted median of the regression-adjusted

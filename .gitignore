@@ -24,3 +24,7 @@ bak/
 # test fixtures: MINERVA data, local only (tests that need them are skipped without them)
 tests/data/*
 !tests/data/README.md
+
+# worked examples: downloaded images (never in git)
+examples/*/data/
+examples/*/*.log

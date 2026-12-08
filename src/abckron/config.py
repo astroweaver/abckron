@@ -455,6 +455,32 @@ class RDesignConfig:
             raise ValueError("R design: mag low < high, point_frac in [0, 1), 0 < q low <= q high <= 1")
 
 
+@dataclass(frozen=True)
+class PrepareConfig:
+    """`abckron prepare`: prepared images from per-band science and weight images (abckron.prepare)."""
+
+    input_dir: str = ""                                 # directory of the band images (relative to the config)
+    input_pattern: str = "{band}_{kind}.fits"           # file names; kind is "sci" or "wht"
+    bands: tuple[str, ...] = ()                         # the last band is the PSF-matching target (reddest)
+    unit_njy: float = 10.0                              # science unit in nJy (DJA mosaics: 10 nJy)
+    background_mesh_pix: int = 256                      # SEP background mesh; 0: no background subtraction
+    valid_weight_fraction: float = 0.5                  # valid: binned reference weight >= this x its 99th percentile
+    valid_bin_pix: int = 16
+    erode_pix: int = 101                                # erosion of the valid mask (pixels)
+    psf_half_pix: int = 50                              # PSF side 2 psf_half_pix + 1
+    star_mag: tuple[float, float] = (20.0, 26.0)        # PSF stars: AB magnitude range (12 px radius)
+    star_concentration: tuple[float, float] = (0.47, 0.53)   # PSF stars: f(2 px) / f(5 px) range
+    star_isolation_pix: float = 40.0                    # PSF stars: no neighbor brighter than 5% within this
+    min_stars: int = 5
+    match_regularization: float = 1e-4                  # Wiener kernel (Laplacian penalty)
+
+    def __post_init__(self) -> None:
+        if not (self.unit_njy > 0 and self.background_mesh_pix >= 0 and self.erode_pix >= 1 and self.psf_half_pix >= 10
+                and self.min_stars >= 1 and 0 < self.valid_weight_fraction < 1 and self.valid_bin_pix >= 1):
+            raise ValueError("prepare: unit_njy > 0, background_mesh_pix >= 0, erode_pix >= 1, psf_half_pix >= 10, "
+                             "min_stars >= 1, 0 < valid_weight_fraction < 1, valid_bin_pix >= 1")
+
+
 LOOKUP_FEATURES = ("m_u", "lsn", "lc", "zeta", "mfrac", "ldseg", "zown", "conc")   # abckron.lookup.features
 
 
@@ -593,7 +619,7 @@ class PipelineConfig:
 # [pipeline] (milestone 2); keys [prior] beta_fit (only for beta = "calibrate") and start_floor (only for
 # em_init = "mag_marginal"). A non-default value always enters the hash; [inject] stamp_half_pix changes the
 # zown of real sources and therefore real totals.
-HASH_OPTIONAL_SECTIONS = ("inject", "validate", "pipeline", "lookup")
+HASH_OPTIONAL_SECTIONS = ("inject", "validate", "pipeline", "lookup", "prepare")
 HASH_OPTIONAL_KEYS = {"prior": ("beta_fit", "start_floor"), "method": ("env_isolated_nn_rk", "max_aper_snr", "ref_aper_iso_div",
                                                                       "ref_aper_iso_scope", "estimator")}
 # Keys removed on 2026-12-06 with the shared-prior and injection-free calibration code (MINERVA UDS study
@@ -628,6 +654,7 @@ class Config:
     kernel: KernelConfig = KernelConfig()
     errors: ErrorsConfig = ErrorsConfig()
     flags: FlagsConfig = FlagsConfig()
+    prepare: PrepareConfig = PrepareConfig()          # abckron prepare (images from band mosaics)
     lookup: LookupConfig = LookupConfig()            # v4 estimator (abckron.lookup), with [method] estimator = "lookup"
     inject: InjectConfig = InjectConfig()            # milestone 3b (abckron.inject)
     validate: ValidateConfig = ValidateConfig()      # milestone 3b (abckron.validate)

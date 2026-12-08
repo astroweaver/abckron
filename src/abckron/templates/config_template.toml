@@ -131,6 +131,22 @@ kron_masked_frac = 0.5
 depth_below = 0.3
 prior_sparse_n_eff = 5.0
 
+[prepare]                             # abckron prepare: images of [images] from per-band science and weight images
+input_dir = ""                        # directory of the band images
+input_pattern = "{band}_{kind}.fits"  # file names; kind is "sci" or "wht"
+bands = []                            # e.g. ["f277w", "f356w", "f444w"]; the last one is the PSF-matching target
+unit_njy = 10.0                       # science unit in nJy (DJA mosaics: 10 nJy)
+background_mesh_pix = 256             # SEP background mesh; 0: none
+valid_weight_fraction = 0.5           # valid pixels: binned reference weight >= this x its 99th percentile
+valid_bin_pix = 16
+erode_pix = 101
+psf_half_pix = 50                     # PSF side 101 pixels
+star_mag = [20.0, 26.0]               # PSF stars: magnitude range
+star_concentration = [0.47, 0.53]     # PSF stars: f(2 px) / f(5 px) range (NIRCam LW at 0.04"/px)
+star_isolation_pix = 40.0             # PSF stars: no neighbor brighter than 5% within this distance
+min_stars = 5
+match_regularization = 1e-4           # Wiener kernel with Laplacian penalty
+
 [lookup]                              # v4 estimator: log10(true / u) from the k nearest R injections
 features = ["m_u", "lsn", "lc", "zeta", "mfrac", "ldseg", "zown", "conc"]
 k = 100
