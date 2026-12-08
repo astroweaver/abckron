@@ -557,7 +557,8 @@ def main() -> None:
             model[k] = {"raw_counts": raw[k].tolist(), "interlopers": (raw[k] - counts[k]).tolist(),
                         "expected": mu.tolist(),
                         "expected_bouwens21": (volume[k] * T @ (literature_phi(ref, mt) * dmt)).tolist(),
-                        "completeness": ratio(mu, volume[k] * intrinsic).tolist()}
+                        # selected sample per galaxy in the bin (the bin volume, not the window)
+                        "completeness": ratio(mu, volume["summed P(z), detection only (short cut)"] * intrinsic).tolist()}
         Mc = 0.5 * (M_EDGES[1:] + M_EDGES[:-1])
         phi_ref = literature_phi(ref, Mc)
         faint = Mc > -20.5

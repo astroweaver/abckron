@@ -238,7 +238,7 @@ How it is computed:
   LW S/N >= 10; set B has the SED and z_ml of a DJA source with LW S/N >= 15 at the injected magnitude (its z < 4.5
   sources model the lower-redshift population). Every band gets the catalog error of the nearest DJA source and
   Gaussian noise of that error. One eazy-py run with DJA's templates and zeropoints, without prior, fits all
-  injections; the fits are cached (`simulation.npz`).
+  injections (about 23,000 rows); the fits are cached (`simulation.npz`).
 - Sample and contaminants: galaxies with true z within 0.5 of the bin belong to the sample; contaminants have true z
   below z_lo - 0.5 or above z_hi + 0.5. They are counted per 0.5 mag of LW magnitude with a migration matrix (the
   fraction of injected galaxies of each true redshift class selected into each class, solved for the true class
@@ -252,22 +252,23 @@ Results:
 | | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
 | M_UV limit (50% detection completeness) | -18.0 | -18.5 | -19.0 |
-| raw (selected + contaminants) | 36 | 25 | 4 |
-| contaminants | 3.9 | 3.6 | 0.9 |
-| selected | 32.1 | 21.4 | 3.1 |
-| selected galaxies expected (Bouwens+21 x completeness) | 25.2 | 12.2 | 1.6 |
-| photo-z completeness at M_UV = -20.25 / -19.25 / -18.25 | 0.84 / 0.56 / 0.19 | 0.88 / 0.62 / 0.15 | 0.67 / 0.23 / 0.00 |
-| alpha | -1.84 [-2.03, -1.65] | -2.15 [-2.37, -1.92] | -2.15, fixed |
-| log phi* (Mpc^-3) | -3.17 | -3.50 | -4.00 [-4.12, -3.89] |
+| raw (selected + contaminants) | 84 | 56 | 14 |
+| contaminants | 18.2 | 6.2 | 1.5 |
+| selected | 65.8 | 49.8 | 12.5 |
+| selected galaxies expected (Bouwens+21 x completeness) | 54.5 | 26.1 | 2.9 |
+| photo-z completeness at M_UV = -20.25 / -19.25 / -18.25 | 0.83 / 0.62 / 0.13 | 0.89 / 0.67 / 0.15 | 0.62 / 0.18 / 0.04 |
+| alpha | -1.85 [-2.01, -1.69] | -2.11 [-2.30, -1.94] | -2.11, fixed |
+| log phi* (Mpc^-3) | -3.17 | -3.47 | -3.82 [-3.92, -3.74] |
 | Bouwens+21: alpha, log phi* | -1.93, -3.29 | -2.06, -3.72 | -2.23, -4.05 |
 
 The counts are those brighter than the M_UV limit, where the detection completeness (S/N >= 5, without the photo-z
 selection) is at least 50%. The photo-z completeness is the fraction of detected galaxies in the DJA catalog with true
 z in the bin that the selection keeps.
 
-- z ~ 6: slope and normalization agree with Bouwens+21 (alpha -1.84 against -1.93).
-- z ~ 7: the slope agrees (-2.15 against -2.06); the counts are 1.75 times the Bouwens+21 expectation.
-- z ~ 8: 4 galaxies brighter than the limit; with alpha fixed to z ~ 7, log phi* is -4.00 (Bouwens+21: -4.05).
+- z ~ 6: slope and normalization agree with Bouwens+21 (alpha -1.85 against -1.93; counts 1.2 times the expectation).
+- z ~ 7: the slope agrees (-2.11 against -2.06); the counts are 1.9 times the Bouwens+21 expectation.
+- z ~ 8: 14 galaxies brighter than the limit, 12.5 after removing contaminants against 2.9 expected; with alpha fixed to
+  z ~ 7, log phi* is -3.82 (Bouwens+21: -4.05).
 
 Caveats:
 
@@ -311,19 +312,20 @@ Poisson error of the contaminant-corrected count.
 
 | cut (all: z_phot in bin) | z ~ 6 | z ~ 7 | z ~ 8 |
 |---|---|---|---|
-| z_phot in bin only | 57 / 26.2 / 1.22 / 0.25 | 80 / 24.2 / 1.32 / 0.16 | 20 / 13.8 / 1.59 / 0.72 |
-| P(z in bin) >= 0.5 (adopted) | 39 / 4.0 / 1.41 / 0.18 | 28 / 3.3 / 0.89 / 0.21 | 8 / 1.3 / 3.32 / 0.42 |
-| P(z < z_lo) < 0.16 | 26 / 1.2 / 1.03 / 0.21 | 17 / 1.5 / 0.61 / 0.27 | 4 / 0.4 / 2.02 / 0.56 |
-| P(z < z_lo) < 0.16, P(z in bin) >= 0.7 | 24 / 1.1 / 1.19 / 0.21 | 16 / 1.0 / 0.64 / 0.27 | 2 / 0.0 / 1.87 / 0.71 |
-| P(z < z_lo) < 0.05 | 20 / 0.1 / 1.02 / 0.22 | 13 / 0.1 / 0.59 / 0.28 | 2 / 0.0 / 1.89 / 0.71 |
+| z_phot in bin only | 146 / 58.0 / 1.16 / 0.14 | 166 / 39.6 / 2.23 / 0.10 | 50 / 28.3 / 3.26 / 0.33 |
+| P(z in bin) >= 0.5 (adopted) | 91 / 17.3 / 1.18 / 0.13 | 62 / 6.3 / 1.57 / 0.14 | 18 / 2.4 / 3.95 / 0.27 |
+| P(z < z_lo) < 0.16 | 51 / 6.7 / 0.96 / 0.16 | 39 / 1.5 / 1.25 / 0.17 | 11 / 2.2 / 2.44 / 0.38 |
+| P(z < z_lo) < 0.16, P(z in bin) >= 0.7 | 48 / 5.0 / 1.17 / 0.16 | 34 / 1.0 / 1.29 / 0.18 | 5 / 0.8 / 1.72 / 0.53 |
+| P(z < z_lo) < 0.05 | 36 / 3.4 / 0.92 / 0.18 | 29 / 1.3 / 1.34 / 0.19 | 5 / 0.1 / 2.72 / 0.45 |
 
 ![Selection scan](images/selection_scan.png)
 
 *Per redshift bin, against the threshold on P(z < z_lo) (1: no cut), one line per threshold on P(z in bin):
 contaminant fraction, photo-z completeness at true m_LW 27.5-28.5, and fractional error of the corrected count.*
 
-At z ~ 6 the cuts on the low-redshift tail bring the corrected counts to 1.0 times Bouwens+21; P(z in bin) >= 0.5
-leaves 1.4 times. P(z in bin) >= 0.5 is adopted because it keeps a z ~ 8 sample.
+With cuts on the low-redshift tail the corrected counts are 0.9-1.2 (z ~ 6) and 1.25-1.35 (z ~ 7) times
+Bouwens+21; P(z in bin) >= 0.5 gives 1.18 and 1.57. P(z in bin) >= 0.5 is adopted because it keeps the largest z ~ 8
+sample.
 
 ## Coverage
 
