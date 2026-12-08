@@ -72,7 +72,7 @@ look-alikes among the injections and come out too faint (about 0.6 of their ligh
 ## Install
 
 ```bash
-pip install "abckron @ git+https://github.com/ivolabbe/abckron@v0.4.0"          # as a dependency
+pip install "abckron @ git+https://github.com/ivolabbe/abckron@v0.4.1"          # as a dependency
 ```
 
 or, for development:

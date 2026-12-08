@@ -30,6 +30,12 @@
 
 ## Package versions
 
+### 0.4.1 (2026-12-08)
+
+- Diagnostic report written by default (`abckron.report`): `abckron apply` writes `OUT_report/` (`--no-report` to
+  skip), `run-all` ends with a report step, `catalog_totals(report_dir=...)`, and `abckron report`. matplotlib is now
+  a core dependency.
+
 ### 0.4.0 (2026-12-08): ABC-Kron (method v4.0), first release
 
 - `abckron.catalog_totals(config, model)`: measure and apply in one call for catalog pipelines (e.g. aperpy); README
