@@ -6,7 +6,7 @@ corrections per S/N bin. With injection sets (validation sets, not the set the l
 and the median recovered flux by catalog S/N for both, the recovered flux of extended galaxies against size, and the
 lookup neighbors of four example injections.
 
-`write_report(out_dir, cfg, model, measured, totals, sets)` writes it; `abckron report`, the last step of `abckron run-all`,
+`write_report(out_dir, cfg, model, measured, totals, sets)` writes it; `abckron report`, the last step of `abckron run`,
 `abckron apply` (unless --no-report) and `catalog_totals(report_dir=...)` call it.
 """
 from __future__ import annotations

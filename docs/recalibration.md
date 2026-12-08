@@ -31,10 +31,10 @@ model.
 abckron init uncover-lw --out configs     # configs/uncover-lw.toml and configs/uncover-lw.local.toml
 # set the machine paths in uncover-lw.local.toml and the field values in uncover-lw.toml (step 1)
 abckron config configs/uncover-lw.toml --local configs/uncover-lw.local.toml --check
-abckron run-all -c configs/uncover-lw.toml --local configs/uncover-lw.local.toml --runs runs
+abckron run -c configs/uncover-lw.toml --local configs/uncover-lw.local.toml --runs runs
 ```
 
-`run-all` runs the steps below, each into its own `runs/<stage>/vNN`, and records them in
+`abckron run -c` runs the steps below, each into its own `runs/<stage>/vNN`, and records them in
 `runs/run-all/vNN/state.json`. `--resume runs/run-all/vNN` continues an interrupted run (finished steps are reused,
 an unfinished injection continues from its chunk files). `--use STEP=PATH` takes an existing product instead of
 running a step, `--skip STEP` leaves out an injection set, `validate`, `apply` or `report`, and `--no-reuse`
@@ -106,10 +106,10 @@ number of processes. `noise` and `measure` hold the images in memory (about 30 b
 
 ## Reusing injections
 
-`abckron run-all` and `abckron inject` reuse an earlier `inject_<design>_s<seed>.fits` under `--runs` when it was
+`abckron run` and `abckron inject` reuse an earlier `inject_<design>_s<seed>.fits` under `--runs` when it was
 made with the same noise model (`NOISESHA`), the same measurement settings (`MEASSHA`), the same design
 (regenerated from the configuration, the number of trials, the seed and the valid mask), and holds every column the
-configuration reads. `--no-reuse` (run-all) and `--force-new` (inject) inject again; `--use STEP=PATH` names a table.
+configuration reads. `--no-reuse` (run) and `--force-new` (inject) inject again; `--use STEP=PATH` names a table.
 New images, a new noise model, or changed detection, photometry or `[inject]` settings require new injections. A
 catalog re-measured from the same images does not.
 

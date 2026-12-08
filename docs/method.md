@@ -45,7 +45,7 @@ flagged (`flag_lookup_sparse`, about 1% of sources).
 ## Calibration
 
 A field needs about 96,000 injection trials for the lookup (12 minutes on eight cores for a 7500 x 7500 pixel
-field). A second, independent injection set is used to validate the model. `abckron run-all` runs both
+field). A second, independent injection set is used to validate the model. `abckron run` runs both
 (`docs/recalibration.md`).
 
 ## Performance

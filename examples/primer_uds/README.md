@@ -35,15 +35,14 @@ The totals are in `primer-uds/totals.fits` (columns: README, "Output").
 With the configuration in this directory:
 
 ```bash
-abckron prepare -c primer_uds_lw.toml
-abckron run-all -c primer_uds_lw.toml --runs runs
+abckron run -c primer_uds_lw.toml --runs runs
 ```
 
 Products: `runs/calibrate/vNN/model.json`, `runs/apply/vNN/totals.fits`, `runs/report/vNN/index.html`.
 
 ## Expected results
 
-On an Apple M-series laptop with eight workers, `prepare` takes about 25 s and `run-all` about 21 minutes. The run
+On an Apple M-series laptop with eight workers, `prepare` takes about 25 s and `run` about 21 minutes. The run
 of 2026-12-08 (abckron 0.4.2) gave:
 
 - `prepare`: 5 PSF stars (S/N >= 50, F444W 22.3-24.8 mag); 84% of the section valid.

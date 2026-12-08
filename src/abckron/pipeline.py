@@ -1,6 +1,6 @@
-"""`abckron init`, `abckron run-all` and the versioned `apply` run.
+"""`abckron init`, all steps of a field (`run_all`, run by `abckron run`) and the versioned `apply` run.
 
-`run-all` chains the recalibration of a field from one config file:
+`run_all` chains the recalibration of a field from one config file:
 
     noise -> measure -> inject (G and R for calibration, G and R for validation) -> calibrate -> validate -> apply
 
@@ -44,7 +44,7 @@ def catalog_totals(cfg: Any, model: Any, local: Any = None, keep: tuple[str, ...
 
     Args:
         cfg: a Config, or the path of its TOML file.
-        model: an EBModel, or the path of its JSON file (calibrated for this field: `abckron run-all`).
+        model: an EBModel, or the path of its JSON file (calibrated for this field: `abckron run`).
         local: machine-local TOML with the paths, when cfg is a path.
         keep: identifier columns copied from the measured table when present.
         report_dir: write the diagnostic report (abckron.report, real-catalog part) into this directory; None: none.
@@ -166,7 +166,7 @@ class RunState:
             self.data = json.loads(self.path.read_text())
             if self.data["config_sha256"] != cfg.sha256():
                 raise ValueError(f"{run_dir}: the config changed since this run started (sha256 "
-                                 f"{self.data['config_sha256'][:12]} vs {cfg.sha256()[:12]}); start a new run-all")
+                                 f"{self.data['config_sha256'][:12]} vs {cfg.sha256()[:12]}); start a new run")
         else:
             self.data = {"config_sha256": cfg.sha256(), "steps": {}}
             self.save()
@@ -319,36 +319,14 @@ def _readme(run_dir: Path, command: str, cfg: Config, state: RunState) -> None:
 # parsers
 # ------------------------------------------------------------------------------------------------
 def add_pipeline_parsers(sub: Any) -> None:
-    """Register `abckron init` and `abckron run-all`."""
+    """Register `abckron init` (`abckron run` is in abckron.auto)."""
     p = sub.add_parser("init", help="write an annotated config template for a new field")
     p.add_argument("name", help="field name (also the file name, NAME.toml)")
     p.add_argument("--out", type=Path, default=Path("."), help="directory for NAME.toml and NAME.local.toml")
     p.set_defaults(func=_cmd_init)
 
-    p = sub.add_parser("run-all", help="noise, measure, inject, calibrate, validate and apply for a field "
-                                       "(new runs/run-all/vNN)")
-    p.add_argument("-c", "--config", required=True, type=Path)
-    p.add_argument("--local", type=Path, default=None, help="machine-local overrides (paths)")
-    p.add_argument("--runs", type=Path, default=Path("runs"), help="root of the versioned run directories")
-    p.add_argument("--use", action="append", default=[], metavar="STEP=PATH",
-                   help=f"use an existing product instead of running STEP ({', '.join(STEPS)})")
-    p.add_argument("--skip", action="append", default=[], choices=SKIPPABLE, help="do not run this step")
-    p.add_argument("--resume", type=Path, default=None, help="continue runs/run-all/vNN")
-    p.add_argument("--kernel", default=None, help="override [kernel] mode for calibrate: fit, gaussian or frozen:PATH")
-    p.add_argument("--no-reuse", action="store_true",
-                   help="inject every set again even if an identical earlier set of this field exists (default: reuse)")
-    p.set_defaults(func=_cmd_run_all)
 
 
 def _cmd_init(args: argparse.Namespace) -> int:
     init_config(args.name, args.out)
     return 0
-
-
-def _cmd_run_all(args: argparse.Namespace) -> int:
-    from abckron.cli import command_line
-    run_dir = run_all(load_config(args.config, args.local), args.runs, command_line(args), _parse_uses(args.use),
-                      set(args.skip), args.resume, args.kernel, reuse=not args.no_reuse)
-    log.info("run-all in %s", run_dir)
-    return 0
-

@@ -1,6 +1,7 @@
-"""`abckron run`: total fluxes for a field in one command, from its images and, if there is one, its catalog.
+"""`abckron run`: total fluxes for a field in one command, from its images or from a configuration file.
 
     abckron run IMAGES [--catalog CATALOG.fits] [--out DIR]
+    abckron run -c CONFIG.toml [--local LOCAL.toml] [--runs runs]
 
 IMAGES is a directory with either the prepared images of docs/inputs.md under their default names (for example the
 products of an aperpy run) or one science and one weight image per band, whose file names differ only in the band
@@ -14,9 +15,10 @@ products of an aperpy run) or one science and one weight image per band, whose f
 - `[inject] block_pix`: a quarter of the shorter image side, at most 1500;
 - `[inject.R] mag`: up to the 5-sigma point-source depth in the smallest aperture plus 2.2 mag, from the noise model.
 
-`run-all` then calibrates, validates and applies the model into DIR/runs. DIR/<name>.toml is the configuration used
-and DIR/totals.fits a copy of the totals. A second run with the same inputs reuses the injections. The detailed
-route (`abckron init`, `prepare`, `run-all`) gives full control over every setting.
+All steps (`pipeline.run_all`) then calibrate, validate and apply the model into DIR/runs. DIR/<name>.toml is the
+configuration used and DIR/totals.fits a copy of the totals. A second run with the same inputs reuses the
+injections. With `-c CONFIG` the configuration file gives every setting (`abckron init` writes a template); the
+images are prepared first if `[prepare] bands` is set and they do not exist yet.
 """
 from __future__ import annotations
 
@@ -80,6 +82,27 @@ def find_band_images(directory: Path) -> tuple[str, list[str]]:
     return pattern, bands
 
 
+def image_unit_and_scale(path: Path) -> tuple[float, float]:
+    """(unit of the image in nJy from BUNIT, pixel scale in arcsec from the WCS) of a FITS image.
+
+    Raises:
+        ValueError: no BUNIT, or a BUNIT that is not a spectral flux density.
+    """
+    import astropy.units as u
+    from astropy.io import fits
+    from astropy.wcs import WCS
+    from astropy.wcs.utils import proj_plane_pixel_scales
+    hdr = fits.getheader(path)
+    if "BUNIT" not in hdr:
+        raise ValueError(f"{path.name}: no BUNIT; abckron run needs the image unit (e.g. '10.0*nanoJansky')")
+    try:
+        unit_njy = float(u.Unit(hdr["BUNIT"]).to(u.nJy))
+    except (ValueError, u.UnitConversionError) as e:
+        raise ValueError(f"{path.name}: BUNIT {hdr['BUNIT']!r} is not a flux density per pixel") from e
+    scale = float(np.mean(proj_plane_pixel_scales(WCS(hdr).celestial)) * 3600)
+    return unit_njy, scale
+
+
 def template_config(base_dir: Path) -> Config:
     """The configuration of the `abckron init` template."""
     text = (resources.files("abckron") / "templates" / "config_template.toml").read_text()
@@ -106,10 +129,15 @@ def build_config(images: Path, out: Path, name: str, catalog: Path | None, bands
         unknown = [b for b in use if b not in found]
         if unknown:
             raise FileNotFoundError(f"bands {unknown} not found in {images} (found {found})")
-        log.info("per-band images in %s: bands %s (PSF-matching target %s), pattern %s", images, use, use[-1], pattern)
+        unit_njy, scale = image_unit_and_scale(images / pattern.format(band=use[-1], kind="sci"))
+        if abs(scale - cfg.field.pixel_scale_arcsec) > 1e-3:
+            raise ValueError(f"pixel scale {scale:.4f} arcsec; abckron run uses the 0.04 arcsec settings of the template "
+                             f"(other scales: abckron init and docs/config.md, 'Other pixel scales')")
+        log.info("per-band images in %s: bands %s (PSF-matching target %s), pattern %s, unit %g nJy, %.3f arcsec/px",
+                 images, use, use[-1], pattern, unit_njy, scale)
         cfg = dataclasses.replace(cfg, images=dataclasses.replace(cfg.images, dir=str(out / "prepared")),
                                   prepare=dataclasses.replace(cfg.prepare, input_dir=str(images), input_pattern=pattern,
-                                                              bands=tuple(use)))
+                                                              bands=tuple(use), unit_njy=unit_njy))
     if catalog is not None:
         from abckron.measure import open_catalog
         from abckron.psf import release_floors
@@ -178,8 +206,7 @@ def run_field(images: str | Path, catalog: str | Path | None = None, out: str | 
     cfg_path = out / f"{name}.toml"
     cfg_path.write_text(dump_toml(cfg))
     log.info("configuration written to %s", cfg_path)
-    log.info("[4/4] run-all: measure, injections, calibration, validation, totals, report (%.0f s so far)",
-             time.time() - t0)
+    log.info("[4/4] measure, injections, calibration, validation, totals, report (%.0f s so far)", time.time() - t0)
     run_dir = run_all(cfg, runs, command, uses={"noise": noise_path})
     steps = json.loads((run_dir / "state.json").read_text())["steps"]
     totals = out / "totals.fits"
@@ -189,18 +216,51 @@ def run_field(images: str | Path, catalog: str | Path | None = None, out: str | 
     return totals
 
 
+def run_config(cfg: Config, runs: str | Path, command: str, **run_all_kw: Any) -> Path:
+    """Prepare the images if `[prepare] bands` is set and they do not exist, then run every step; the run directory."""
+    from abckron.pipeline import run_all
+    if cfg.prepare.bands and not cfg.image_path("kron").exists():
+        from abckron.prepare import prepare
+        log.info("preparing the images from the bands %s", list(cfg.prepare.bands))
+        prepare(cfg)
+    return run_all(cfg, runs, command, **run_all_kw)
+
+
 def add_run_parser(sub: Any) -> None:
-    p = sub.add_parser("run", help="totals for a field in one command: prepare, configure, calibrate and apply")
-    p.add_argument("images", type=Path, help="directory of prepared images or of per-band sci / wht images")
-    p.add_argument("--catalog", type=Path, default=None, help="release catalog (aperpy SUPER catalog), optional")
-    p.add_argument("--out", type=Path, default=Path("abckron_run"), help="output directory (default abckron_run)")
-    p.add_argument("--name", default=None, help="field name (default: the image directory's name)")
-    p.add_argument("--bands", nargs="+", default=None, help="per-band images: the bands to use, reddest last")
-    p.add_argument("--workers", type=int, default=None, help="injection processes (default: min(8, cores))")
+    from abckron.pipeline import SKIPPABLE, STEPS
+    p = sub.add_parser("run", help="totals for a field: from an image directory (configuration written) or from -c CONFIG")
+    p.add_argument("images", type=Path, nargs="?", default=None,
+                   help="directory of prepared images or of per-band sci / wht images (without -c)")
+    p.add_argument("-c", "--config", type=Path, default=None, help="configuration file (instead of IMAGES)")
+    p.add_argument("--local", type=Path, default=None, help="with -c: machine-local overrides (paths)")
+    p.add_argument("--catalog", type=Path, default=None, help="with IMAGES: release catalog (aperpy SUPER catalog)")
+    p.add_argument("--out", type=Path, default=Path("abckron_run"), help="with IMAGES: output directory")
+    p.add_argument("--name", default=None, help="with IMAGES: field name (default: the image directory's name)")
+    p.add_argument("--bands", nargs="+", default=None, help="with IMAGES: the bands to use, reddest last")
+    p.add_argument("--workers", type=int, default=None, help="injection processes (default: the config, or min(8, cores))")
+    p.add_argument("--runs", type=Path, default=Path("runs"), help="with -c: root of the versioned run directories")
+    p.add_argument("--use", action="append", default=[], metavar="STEP=PATH",
+                   help=f"with -c: use an existing product instead of running STEP ({', '.join(STEPS)})")
+    p.add_argument("--skip", action="append", default=[], choices=SKIPPABLE, help="with -c: do not run this step")
+    p.add_argument("--resume", type=Path, default=None, help="with -c: continue runs/run-all/vNN")
+    p.add_argument("--kernel", default=None, help="with -c: [kernel] mode for calibrate: fit, gaussian or frozen:PATH")
+    p.add_argument("--no-reuse", action="store_true", help="inject every set again even if an identical set exists")
     p.set_defaults(func=_cmd_run)
 
 
 def _cmd_run(args: Any) -> int:
     from abckron.cli import command_line
-    run_field(args.images, args.catalog, args.out, args.name, args.bands, args.workers, command_line(args))
+    from abckron.config import load_config
+    from abckron.pipeline import _parse_uses
+    if (args.images is None) == (args.config is None):
+        raise SystemExit("abckron run: give either an image directory or -c CONFIG")
+    if args.config is None:
+        run_field(args.images, args.catalog, args.out, args.name, args.bands, args.workers, command_line(args))
+        return 0
+    cfg = load_config(args.config, args.local)
+    if args.workers:
+        cfg = dataclasses.replace(cfg, pipeline=dataclasses.replace(cfg.pipeline, workers=args.workers))
+    run_dir = run_config(cfg, args.runs, command_line(args), uses=_parse_uses(args.use), skips=set(args.skip),
+                         resume=args.resume, kernel_spec=args.kernel, reuse=not args.no_reuse)
+    log.info("finished: %s", run_dir)
     return 0

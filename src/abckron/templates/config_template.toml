@@ -10,7 +10,7 @@
 # Fill in first: machine paths in NAME.local.toml ([images] dir, [catalog] path), the release's [detection]
 # and aperture settings, [photometry] ee_floors (abckron floors --catalog CAT), [inject] block_pix and
 # [inject.R] mag. Check with: abckron config THIS.toml --local NAME.local.toml --check
-# Then: abckron run-all -c THIS.toml --local NAME.local.toml (or the single commands, docs/recalibration.md).
+# Then: abckron run -c THIS.toml --local NAME.local.toml (or the single commands, docs/recalibration.md).
 
 [field]
 name = "my-field"
@@ -208,7 +208,7 @@ closure_grid = { alpha = [0.15, 0.2, 0.25, 0.3, 0.35], r27_arcsec = [0.05, 0.07,
 n_boot = 2000
 boot_seed = 7
 
-[pipeline]                            # abckron run-all
+[pipeline]                            # abckron run
 n_inject_G = 12000
 n_inject_R = 96000                    # v4: the lookup trains on the calibration R set
 seeds_calibrate = [101, 102]          # G, R: zeta_k_crit, kernel test or fit, f_err

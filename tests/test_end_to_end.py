@@ -1,4 +1,4 @@
-"""End-to-end smoke test of `abckron run-all` on a 1500 x 1500 px MINERVA sub-region (needs the prepared
+"""End-to-end smoke test of `abckron run -c` on a 1500 x 1500 px MINERVA sub-region (needs the prepared
 MINERVA images next to the study directory, ABCKRON_MINERVA_V03B/../v03/prepared/v01; about 1 minute).
 
 The chain runs noise, measure, four injection sets of 50 trials (G and R for calibration, G and R for
@@ -76,7 +76,7 @@ def _versions(runs: Path, stage: str) -> list[str]:
 
 def test_run_all_chain(region: Path) -> None:
     runs = region.parent / "runs"
-    assert cli_main(["run-all", "-c", str(region), "--runs", str(runs)]) == 0
+    assert cli_main(["run", "-c", str(region), "--runs", str(runs)]) == 0
     run_dir = runs / "run-all" / "v01"
     state = json.loads((run_dir / "state.json").read_text())["steps"]
     assert [s for s in STEPS if state[s]["status"] != "done"] == []
@@ -105,11 +105,11 @@ def test_run_all_chain(region: Path) -> None:
         assert "run-all step" in man["command"]
 
     # resume: every product is reused, no new versions
-    assert cli_main(["run-all", "-c", str(region), "--runs", str(runs), "--resume", str(run_dir)]) == 0
+    assert cli_main(["run", "-c", str(region), "--runs", str(runs), "--resume", str(run_dir)]) == 0
     assert _versions(runs, "calibrate") == ["v01"] and _versions(runs, "inject") == ["v01", "v02", "v03", "v04"]
 
     # a second run: existing noise and measurement, no validation sets
-    assert cli_main(["run-all", "-c", str(region), "--runs", str(runs), "--use", f"noise={state['noise']['product']}",
+    assert cli_main(["run", "-c", str(region), "--runs", str(runs), "--use", f"noise={state['noise']['product']}",
                      "--use", f"measure={state['measure']['product']}", "--skip", "inject_G_val", "--skip",
                      "inject_R_val", "--skip", "validate"]) == 0
     st2 = json.loads((runs / "run-all" / "v02" / "state.json").read_text())["steps"]

@@ -145,7 +145,7 @@ only without a depth floor; with `[method] depth_floor` > 0 it takes the floor a
 ## report: `runs/report/vNN/index.html` (and next to every `apply` output)
 
 The diagnostic report, written by default: `abckron apply` writes it to `OUT_report/` (`--no-report` skips it),
-`run_apply` and `catalog_totals(report_dir=...)` to the directory given, `run-all` as its last step (with the R
+`run_apply` and `catalog_totals(report_dir=...)` to the directory given, `abckron run` as its last step (with the R
 validation set), and `abckron report -c CFG --model M --measured T [--sets S ...]` on demand. One page
 (`index.html`) with PNG figures:
 

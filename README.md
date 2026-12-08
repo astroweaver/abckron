@@ -161,9 +161,9 @@ abckron run IMAGES_DIR --catalog SUPER_CATALOG.fits --out my-field     # --catal
 ```
 
 `IMAGES_DIR` holds either one science and one weight image per band (file names that differ only in the band and in
-sci / wht, as DJA mosaics) or the prepared images of an aperpy run (`docs/inputs.md`). The run takes 20-30 minutes
-on eight cores and writes `my-field/totals.fits`, the configuration `my-field/<name>.toml`, and the model, validation
-and report under `my-field/runs/`.
+sci / wht, as DJA mosaics) or the prepared images of an aperpy run (`docs/inputs.md`). The run takes about 20 minutes
+on eight cores for a 4096 x 4096 pixel image and 30 minutes for 7500 x 7500 pixels. It writes `my-field/totals.fits`,
+the configuration `my-field/<name>.toml`, and the model, validation and report under `my-field/runs/`.
 
 ### Step by step
 
@@ -176,11 +176,10 @@ The prepared images (detection and Kron images with their error maps, a valid-pi
 
 ```bash
 abckron init my-field --out configs        # my-field.toml (settings) and my-field.local.toml (machine paths)
-abckron prepare -c configs/my-field.toml   # only for per-band science and weight images
-abckron run-all -c configs/my-field.toml --local configs/my-field.local.toml --runs runs
+abckron run -c configs/my-field.toml --local configs/my-field.local.toml --runs runs
 ```
 
-Each step of `run-all` writes into a new versioned directory `runs/<step>/vNN/`; `runs/run-all/vNN/README.md` lists
+Each step writes into a new versioned directory `runs/<step>/vNN/`; `runs/run-all/vNN/README.md` lists
 the products:
 
 | product | file |
@@ -194,7 +193,7 @@ From Python:
 ```python
 import abckron
 
-model = "runs/calibrate/v01/model.json"    # the model of the run-all above
+model = "runs/calibrate/v01/model.json"    # the model of the run above
 totals = abckron.catalog_totals("configs/my-field.toml", model, local="configs/my-field.local.toml")
 ```
 

@@ -15,11 +15,17 @@
   sources' segments are masked in the star stamps; the PRIMER-UDS F444W-matched PSF then agrees with the MINERVA one
   to 1-3% in EE(r) / EE(1.4") at every radius.
 - `examples/primer_uds/`: a worked example on public data. `get_dja_cutout.py` streams a 4096 x 4096 pixel section
-  of the DJA PRIMER-UDS mosaics (about 4.3 GB read, 0.4 GB written), then `abckron prepare` and `abckron run-all`.
+  of the DJA PRIMER-UDS mosaics (about 4.3 GB read, 0.4 GB written), then `abckron run`.
 - README: the eight example sources, the measurement definitions and the limitations of the method report.
 - `abckron run IMAGES [--catalog CAT] [--out DIR]`: totals for a field in one command (per-band or prepared
   images; configuration written from the template, the image size, the depth and the catalog).
-- Progress: injections log percent done, rate and time left; run-all numbers its steps; prepare logs its stages.
+- Progress: injections log percent done, rate and time left; the steps are numbered; prepare logs its stages.
+- Injections about 2x faster (R trials 17 instead of 37 ms in one process): the central pixels of a Sersic source
+  are integrated with a vectorized adaptive Gauss-Kronrod rule, the oversampled grid is evaluated only where a
+  pixel's midpoint error could exceed 1e-10 of the total, and the two PSF convolutions share one transform. On 2,500
+  trials of the PRIMER-UDS example the detections are identical and every output column agrees to 2e-4.
+- `abckron run -c CONFIG` replaces `abckron run-all` (same options; prepares the images first if `[prepare] bands`
+  is set).
 
 ## 0.4.1 (2026-12-08)
 

@@ -13,7 +13,8 @@ Commands:
     abckron calibrate -c CONFIG.toml --noise N.json --real measured.fits [--inject-G G.fits] [--inject-R R.fits]
                      [--kernel frozen:PATH|fit|gaussian] [--runs runs]       -> runs/calibrate/vNN
     abckron validate -c CONFIG.toml --model M.json [--model M2.json] --sets I1.fits I2.fits  -> runs/validate/vNN
-    abckron run-all -c CONFIG.toml [--use STEP=PATH] [--skip STEP] [--resume runs/run-all/vNN]  -> runs/run-all/vNN
+    abckron run IMAGES_DIR [--catalog CAT.fits] [--out DIR]                 -> DIR/totals.fits, DIR/runs
+    abckron run -c CONFIG.toml [--use STEP=PATH] [--skip STEP] [--resume runs/run-all/vNN]  -> runs/run-all/vNN
     abckron plot-prior --model M.json [--real measured.fits] [--compare M2.json] --out FIG.png
     abckron build-model -c CONFIG.toml --noise N.json --kernel K.json --prior P.json --catalog real.fits --out M.json
 

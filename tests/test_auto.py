@@ -32,12 +32,44 @@ def test_find_band_images_errors(tmp_path: Path) -> None:
         find_band_images(tmp_path)
 
 
+def _image(path: Path, bunit: str | None, scale_arcsec: float = 0.04) -> None:
+    import numpy as np
+    from astropy.io import fits
+    from astropy.wcs import WCS
+    w = WCS(naxis=2)
+    w.wcs.ctype = ["RA---TAN", "DEC--TAN"]
+    w.wcs.cdelt = [-scale_arcsec / 3600, scale_arcsec / 3600]
+    w.wcs.crval, w.wcs.crpix = [34.0, -5.0], [5, 5]
+    h = w.to_header()
+    if bunit:
+        h["BUNIT"] = bunit
+    fits.PrimaryHDU(np.zeros((10, 10), np.float32), header=h).writeto(path)
+
+
 def test_build_config_per_band_without_catalog(tmp_path: Path) -> None:
     img = tmp_path / "img"
     img.mkdir()
-    _touch(img, "x-f277w_sci.fits", "x-f277w_wht.fits", "x-f444w_sci.fits", "x-f444w_wht.fits")
+    _touch(img, "x-f277w_sci.fits", "x-f277w_wht.fits", "x-f444w_wht.fits")
+    _image(img / "x-f444w_sci.fits", "10.0*nanoJansky")
     cfg, needs = build_config(img, tmp_path / "out", "fld", None, None, 4)
     assert needs and cfg.prepare.bands == ("f277w", "f444w") and cfg.prepare.input_pattern == "x-{band}_{kind}.fits"
     assert cfg.photometry.ee_norm == pytest.approx(0.96) and cfg.catalog.path == "" and cfg.pipeline.workers == 4
     assert cfg.method.estimator == template_config(tmp_path).method.estimator == "lookup"
     assert cfg.image_path("kron").parent == tmp_path / "out" / "prepared"
+
+
+def test_build_config_reads_unit_and_refuses_other_scales(tmp_path: Path) -> None:
+    img = tmp_path / "img"
+    img.mkdir()
+    _touch(img, "x-f444w_wht.fits")
+    _image(img / "x-f444w_sci.fits", "uJy")
+    cfg, _ = build_config(img, tmp_path / "out", "fld", None, None, 1)
+    assert cfg.prepare.unit_njy == pytest.approx(1000.0)
+    (img / "x-f444w_sci.fits").unlink()
+    _image(img / "x-f444w_sci.fits", None)
+    with pytest.raises(ValueError, match="no BUNIT"):
+        build_config(img, tmp_path / "out", "fld", None, None, 1)
+    (img / "x-f444w_sci.fits").unlink()
+    _image(img / "x-f444w_sci.fits", "10.0*nanoJansky", scale_arcsec=0.03)
+    with pytest.raises(ValueError, match="pixel scale"):
+        build_config(img, tmp_path / "out", "fld", None, None, 1)

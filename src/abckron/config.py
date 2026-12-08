@@ -599,7 +599,7 @@ class ValidateConfig:
 
 @dataclass(frozen=True)
 class PipelineConfig:
-    """Injection sets of `abckron run-all`: counts and seeds (calibration and fresh validation sets)."""
+    """Injection sets of `abckron run`: counts and seeds (calibration and fresh validation sets)."""
 
     n_inject_G: int = 12000
     n_inject_R: int = 12000
@@ -659,7 +659,7 @@ class Config:
     lookup: LookupConfig = LookupConfig()            # v4 estimator (abckron.lookup), with [method] estimator = "lookup"
     inject: InjectConfig = InjectConfig()            # milestone 3b (abckron.inject)
     validate: ValidateConfig = ValidateConfig()      # milestone 3b (abckron.validate)
-    pipeline: PipelineConfig = PipelineConfig()      # abckron run-all
+    pipeline: PipelineConfig = PipelineConfig()      # abckron run
     base_dir: str = dataclasses.field(default=".", compare=False, metadata={"toml": False})
 
     def __post_init__(self) -> None:

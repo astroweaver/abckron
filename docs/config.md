@@ -375,7 +375,7 @@ Inline table `closure_grid`:
 
 ### [pipeline]
 
-`abckron run-all` injection sets; no total depends on them.
+`abckron run` injection sets; no total depends on them.
 
 | key | default | meaning |
 |---|---|---|

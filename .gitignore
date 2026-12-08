@@ -28,3 +28,5 @@ tests/data/*
 # worked examples: downloaded images (never in git)
 examples/*/data/
 examples/*/*.log
+
+examples/primer_uds/primer-uds/
