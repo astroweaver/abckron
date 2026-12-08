@@ -243,7 +243,8 @@ How it is computed:
 k is the noise scale of the simulation: each injected band gets Gaussian noise of k times the DJA catalog error,
 while the eazy-py fit is given the catalog error. Catalog errors from weight maps can miss the correlated noise of the
 mosaics; larger k scatters more lower-redshift galaxies into the bin and raises the contaminants. The p(z) widths of
-the real DJA sources allow k = 1.0-1.25, so both are given.
+the real DJA sources allow k = 1.0-1.25, so both are given. k affects only the photo-z selection: the detection
+completeness and the ABC-Kron totals come from the injections into the real images, which carry the real noise.
 
 Results (k = 1.0, and k = 1.25 in brackets):
 
