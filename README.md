@@ -152,8 +152,3 @@ pytest
 
 Tests that compare with the MINERVA study code need its data in `tests/data`, which is not distributed; without
 it they are skipped.
-
-## Code provenance
-
-`model.py` and `inject/render.py` are adapted from the MINERVA study
-study code (see the module docstrings).

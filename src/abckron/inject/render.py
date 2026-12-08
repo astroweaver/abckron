@@ -1,11 +1,7 @@
 """Pixel-integrated unit-total Sersic injections convolved with a finite PSF.
 
-Copied verbatim (functions `_cartesian_pixel_fraction`, `_pixel_fraction`, `_point_stamp`, `render_source`,
-`render_angular_source`) from the study code,
-a local file. The file is not
-committed in study (untracked in the working tree); copied 2026-12-06, file SHA-256
-792a27f6e478796cb6137aff8cb4ed53d37f6b1d4cb95276297a984f7000d928 (mtime 2026-12-04, unchanged since the
-MINERVA study injections were made). 
+The functions `_cartesian_pixel_fraction`, `_pixel_fraction`, `_point_stamp`, `render_source` and
+`render_angular_source` are the renderer used for the MINERVA UDS study injections.
 
 Added here: `render_unit_pair`, the two renderings of one injection exactly as the study's
 `inject._render` made them (detection image with the native effective PSF, Kron image with the matched PSF).

@@ -1,4 +1,4 @@
-"""Generate the fixed-extent measurement fixture with the v03b study code (MINERVA study, the study code), run once.
+"""Generate the fixed-extent measurement fixture with the v03b study code (MINERVA UDS study code), run once.
 
 Cuts a 320 x 320 px region from the prepared MINERVA cutout (`v03/prepared/v01`, zero-based origin
 X0, Y0 below) and runs the study's own entry points on it, unchanged, with their image reader

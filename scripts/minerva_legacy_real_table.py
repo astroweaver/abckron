@@ -1,6 +1,6 @@
 """Write the MINERVA real-catalog input table of the v03b study (v2.1 input columns plus ids).
 
-Reproduces the joins of the study's `halo_select_v04.real_rows` (MINERVA study v03b, the study code) without importing it: the measured real detections (runs/v01/real/real_measured.fits),
+Reproduces the joins of the study's `halo_select_v04.real_rows` (MINERVA UDS study code) without importing it: the measured real detections (runs/v01/real/real_measured.fits),
 the nearest-neighbor distance among all detections, zeta_px (runs/v02/real/zeta_real.fits, same row
 order), the contamination features (runs/v02/features/features_real.fits) and the halo features
 (runs/v03/halo/halo_real.fits), then the selection: matched to the release catalog, use_phot == 1,

@@ -596,7 +596,7 @@ class PipelineConfig:
 HASH_OPTIONAL_SECTIONS = ("inject", "validate", "pipeline", "lookup")
 HASH_OPTIONAL_KEYS = {"prior": ("beta_fit", "start_floor"), "method": ("env_isolated_nn_rk", "max_aper_snr", "ref_aper_iso_div",
                                                                       "ref_aper_iso_scope", "estimator")}
-# Keys removed on 2026-12-06 with the shared-prior and injection-free calibration code (MINERVA study study
+# Keys removed on 2026-12-06 with the shared-prior and injection-free calibration code (MINERVA UDS study
 # v06-v08, where that code is kept). Model files and resolved configs written before store them at these defaults:
 # they are dropped on load (they never entered the hash at their defaults); any other value is an error.
 RETIRED_KEYS = {"prior": {"err_ref_common_njy": 0.0, "gamma": 0.0, "q_floor": 1.05, "min_snr": 0.0}}

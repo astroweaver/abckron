@@ -27,7 +27,7 @@ def test_round_trip(model_v21: EBModel, golden: Table, tmp_path: Path) -> None:
 def test_load_checks(model_v21: EBModel, edit: str) -> None:
     d = json.loads(model_v21.to_json())
     if edit == "format":
-        d["format"] = "study.eb_kron.EBModel/1"
+        d["format"] = "other.EBModel/1"
     elif edit == "constants":
         d["constants"]["rho_clip"] = 0.99
     elif edit == "config":

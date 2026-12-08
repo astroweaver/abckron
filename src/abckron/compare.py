@@ -1,8 +1,7 @@
-"""Optional aperpy comparison: the production total of the release catalog (REVIEW D6, package lens).
+"""Optional aperpy comparison: the production total of the release catalog.
 
-Ported from the study's `common.growth_curves` (offset curve) and `common.production_total` (MINERVA
-study v03b, the study code; aperpy checkout 4822006, MINERVA v1.2 conventions). Nothing
-here enters a abckron total; `abckron.validate` uses the production aperture correction as a closure
+The offset growth curve and the production total follow aperpy (commit 4822006) with the MINERVA v1.2
+conventions. Nothing here enters an abckron total; `abckron.validate` uses the production aperture correction as a closure
 observable of the R injections.
 """
 from __future__ import annotations

@@ -129,7 +129,7 @@ def cmd_floors(args: argparse.Namespace) -> int:
 
 
 def _read_prior(path: Path) -> EBPrior:
-    """Prior JSON in abckron (EBPrior.to_dict) or v03b / study (no Kron-used n_eff) format."""
+    """Prior JSON in abckron (EBPrior.to_dict) or the study format (no Kron-used n_eff)."""
     d = json.loads(path.read_text())
     d.setdefault("n_eff_kron_used", None)
     return EBPrior.from_dict(d)

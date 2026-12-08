@@ -1,14 +1,10 @@
 """EB-Kron model: error kernel, likelihood, NPMLE prior, posterior and the EBModel file.
 
-Ported from the study code `study.photometry.eb_kron` (the study code,
-a local file. the file is
-not committed there: copied 2026-12-06 from the working tree, file SHA-256 d237c153da4dbe81...) and the
-v03b study code `eb.py`; same arithmetic, so v2.1 totals are reproduced to the last bit. Changes: the c
-grid, kernel size edges and the fractional systematics F_SYS are values of the model instead of module
-globals; the prior fit has the v3 options (EM start from the magnitude-marginal prior, Kron-dropped rows
-excluded, duality-gap stop, Kron-used n_eff; REVIEW B7, B8); the kernel can replace the mixture of chosen
-environment classes by one Gaussian with the mixture's mean and sd (K5m); errors can be inflated per class
-(f_err); the kernel fit is a port of the study's `eb.fit_kernel`.
+The arithmetic reproduces the MINERVA UDS study code, so v2.1 totals agree to the last bit. The c grid,
+kernel size edges and fractional systematics F_SYS are values of the model; the prior fit can start the EM
+from the magnitude-marginal prior and exclude Kron-dropped rows; the kernel can replace the mixture of chosen
+environment classes by one Gaussian with the mixture's mean and standard deviation; errors can be inflated
+per class (f_err).
 
 Model (per source): u = s + e_u; v = c s + b e_u + k0 w + f_v v eps, with b = rho sv/su,
 k0 = sv sqrt(1 - rho^2), w drawn from the kernel mixture sum_j pi_j N(mu_j, s_j^2) of the source's
@@ -109,7 +105,7 @@ class ErrorKernel:
 
     @classmethod
     def from_legacy_json(cls, path: str | Path) -> ErrorKernel:
-        """Read a v03b / study kernel file (size edges stored as strings including 'inf')."""
+        """Read a kernel file in the study format (size edges stored as strings including 'inf')."""
         d = json.loads(Path(path).read_text())
         edges = np.array([float(x) for x in d["size_edges_pix"]])
         if not np.isinf(edges[-1]):
@@ -118,7 +114,7 @@ class ErrorKernel:
 
     @classmethod
     def load(cls, path: str | Path) -> ErrorKernel:
-        """Read a kernel file in abckron format (`to_dict`) or the v03b / study format (last edge 'inf')."""
+        """Read a kernel file in abckron format (`to_dict`) or the study format (last edge 'inf')."""
         d = json.loads(Path(path).read_text())
         if str(d["size_edges_pix"][-1]) == "inf":
             return cls.from_legacy_json(path)

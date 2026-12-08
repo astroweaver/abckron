@@ -3,7 +3,7 @@
 abckron emulates the release's aperpy detection and photometry. Before anything is calibrated, the
 measured table (`abckron measure`) should reproduce the release catalog for the matched sources: positions,
 `use_aper`, the aperture flux in `use_aper`, the Kron radius, the Kron flux and the semi-major axis. Port of
-the study's `validate_emulation.py` (MINERVA study v03b, the study code), whose MINERVA v1.2
+the study's `validate_emulation.py` (MINERVA UDS study code), whose MINERVA v1.2
 results are `runs/v01/validation/emulation_validation.json`.
 
 The MINERVA v1.2 release measured its photometry 1 px off the detection centroid, at (x + 1, y + 1) in

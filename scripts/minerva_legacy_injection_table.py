@@ -1,6 +1,6 @@
 """Write the six MINERVA development injection sets of the v03b study as abckron injection tables.
 
-The study (MINERVA study v03b, the study code) kept each set in five files made by four
+The study (MINERVA UDS study code) kept each set in five files made by four
 passes; `abckron inject` writes one table. This script joins, for set G or R of confirm (G'/R', seeds
 3101/3102), confirm2 (G''/R'', 5101/5102) and confirm3 (G'''/R''', 6101/6102):
 

@@ -1,7 +1,6 @@
 """Validation on injection sets: failure rates, references, closure weights and the paired block bootstrap.
 
-Definitions follow the study's review scorer `common_review.score_totals` (MINERVA study v03b,
-`code/review_v05/common_review.py`, the study code) so that the numbers are comparable with
+Definitions follow the study's review scorer `common_review.score_totals` (MINERVA UDS study code) so that the numbers are comparable with
 REVIEW.md and `runs/v05/review/baseline_v21.json`, which `tests/test_validate.py` reproduces:
 
 - dm = -2.5 lg(total / t_ref), t_ref = true total / EE norm (aperpy convention, REVIEW R11); a non-positive

@@ -1,7 +1,5 @@
-"""Renderer: tests copied from study `tests/photometry/test_injection.py` (the study code,
-untracked file, SHA-256 a26e9eb42119a12a1a739d6ecfde74cbd28d36e25e1e89ba3cc06d0a39e8c6a1, copied 2026-12-06).
-Change: the exponential growth test measures the circular flux with SEP instead of photutils (not a
-dependency here). Added: `render_unit_pair` against its definition."""
+"""Renderer: unit totals, pixel integration, the exponential growth curve (circular flux with SEP), and
+`render_unit_pair` against its definition."""
 from __future__ import annotations
 
 import warnings

@@ -1,7 +1,7 @@
 """Measurement of detections: aperpy-emulating photometry on the Kron image, local depth, nearest
 neighbor, contamination and halo features, and the match to the release catalog.
 
-Ported from the v03b study (MINERVA study, the study code): `common.photometry`,
+Ported from the v03b study (MINERVA UDS study code): `common.photometry`,
 `common.measure_target` (matching fix `is_absorbed_match`), `measure_real.main`, and the joins of
 `halo_select_v04.real_rows`. The study's half-pixel-offset photometry (`p_` columns), the
 segmentation-masked circular fluxes (`fm_`) and the band-split photometry are not ported (package

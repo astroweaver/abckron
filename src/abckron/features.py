@@ -1,11 +1,10 @@
 """Contamination and halo features of detections, measured on the Kron image and the detection segmentation.
 
-Ported from the v03b study (MINERVA study, the study code): `common.lopsided_annulus`,
+Ported from the v03b study (MINERVA UDS study code): `common.lopsided_annulus`,
 `measure_zeta_real.main` (zeta_px), `contam_features.features` (d_seg, mfrac_iso2, zamp_iso) and
 `halo_features_v03.features` (zown). The study's other candidate features (mfrac_d070, zamp_fix,
 zamp_k, zown_frac, zall, ped, solidity, segment and bounding-box offsets) are not used by abckron and
-are not ported (package plan D8). study `photometry.localsky` holds earlier copies of the annulus
-and the dipole with different masking arguments; this module is the one implementation (plan R10).
+are not included.
 
 Geometry (pixels; zero-based pixel centers; `min_radius_pix` = [features] min_radius_pix, 2.5 px):
 

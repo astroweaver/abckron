@@ -1,7 +1,7 @@
 """Empirical empty-aperture noise model of the Kron image, and the local depth factor.
 
 Ported from the v03b study `common.NoiseModel`, `common.local_depth_factor` and `build_noise.py`
-(MINERVA study study, the study code).
+(MINERVA UDS study code).
 
 The model is measured with circular apertures at random positions on the Kron image. An aperture is
 free if it touches no pixel of the release segmentation (dilated by `mask_dilate_iter` pixels) and no

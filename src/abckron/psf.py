@@ -1,6 +1,6 @@
 """PSF growth curve of the Kron image (centered encircled energy, aperpy normalization).
 
-Ported from v03b `common.growth_curves` (MINERVA study study, the study code).
+Ported from v03b `common.growth_curves` (MINERVA UDS study code).
 The curve is measured with SEP exact circles centered on the PSF peak. Totals are defined against
 aperpy's encircled-energy normalization: `norm` is fitted so that aperpy's half-pixel-offset curve
 matches the release's point-source floors 1/EE of the aperture set (MINERVA 0.95942), or given as

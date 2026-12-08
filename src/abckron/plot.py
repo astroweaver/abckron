@@ -1,6 +1,6 @@
 """Prior atlas and prior comparison figures (`abckron plot-prior`; needs the `plots` extra, matplotlib).
 
-Port of the study's `prior_atlas_v05.py` (MINERVA study v03b, the study code) with the
+Port of the study's `prior_atlas_v05.py` (MINERVA UDS study code) with the
 amendments of REVIEW Section 6: maps on the prior's own axes (m_u and lg A, which is lg A' = lg A_iso +
 beta lg depth_eff for an isodep model), hatching where the Kron-used support (rows at the cell; older models: n_eff) is below 20 (B8, v08), a panel with
 the magnitude-marginal prior g(c | m), real-catalog density contours, cells where at least a quarter of the

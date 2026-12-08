@@ -1,6 +1,6 @@
 """EB-Kron inputs from the measured columns of a catalog.
 
-Ported and generalized from the v03b study code (MINERVA study, the study code):
+Ported and generalized from the v03b study code (MINERVA UDS study code):
 `eb.eb_inputs`, `eb.env_class`, `v2_method.switch_mask`, `v2_method.halo_flag` and
 `v2_method.v21_inputs`. One code path serves EB-Kron v2.1 and v3; the differences are config keys
 (REVIEW Section 9.2):

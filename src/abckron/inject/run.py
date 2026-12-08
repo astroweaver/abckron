@@ -1,6 +1,6 @@
 """Injection runner: one render pass per trial with every column the calibration and validation need.
 
-Fuses the study's four passes (MINERVA study v03b, the study code): `inject.run_trial` with
+Fuses the study's four passes (MINERVA UDS study code): `inject.run_trial` with
 `common.measure_target` (detect with and without the source, match, catalog photometry), then
 `remeasure_model.run` (noiseless-model fluxes in the measured apertures, zeta_K), `contam_features.run`
 (r_iso, d_seg, mfrac_iso2, zamp_iso) and `halo_features_v03.run` (zown, pre_dist, pre_flux). The study

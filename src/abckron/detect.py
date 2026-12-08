@@ -1,6 +1,6 @@
 """SEP source detection emulating the release's aperpy run.
 
-Ported from the v03b study `common.detect` and `measure_real.main` (MINERVA study, the study code). aperpy detects on the noise-equalized detection image sci / err with an absolute
+Ported from the v03b study `common.detect` and `measure_real.main` (MINERVA UDS study code). aperpy detects on the noise-equalized detection image sci / err with an absolute
 threshold after matched filtering with a Gaussian kernel; MINERVA v1.2: threshold 1.2, minarea 3,
 FWHM 3.5 px, 32 deblending levels, contrast 1e-4, no cleaning.
 

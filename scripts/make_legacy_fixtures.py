@@ -1,4 +1,4 @@
-"""Generate test fixtures with the v03b study code (MINERVA study, the study code), run once.
+"""Generate test fixtures with the v03b study code (MINERVA UDS study code), run once.
 
 Writes tests/data/legacy_fixtures.npz with, on the golden subset (tests/data/golden_v21_subset.fits):
   * prior_*: the study's `eb.fit_prior` on the real rows of the subset with v2.1 inputs, full v2.1 grid

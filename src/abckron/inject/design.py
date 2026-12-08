@@ -1,6 +1,6 @@
 """Injection designs G and R and their sky blocks.
 
-Ported from the study's `inject.design` (MINERVA study v03b, the study code). The random
+Ported from the study's `inject.design` (MINERVA UDS study code). The random
 draws are made in the same order, so the same seed and valid mask give the same design as the study
 (tests/test_inject_design.py checks seeds 3101 and 3102 against runs/v01/confirm/inject).
 
