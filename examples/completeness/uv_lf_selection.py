@@ -77,6 +77,9 @@ Z_TRUE = (4.5, 9.5)
 Z_CELLS = np.round(np.arange(Z_TRUE[0], Z_TRUE[1] + 1e-9, 0.1), 2)
 M_EDGES = np.arange(-22.5, -17.49, 0.5)
 M_TRUE_EDGES = np.arange(-24.0, -14.99, 0.25)    # true M_UV of the transfer matrix
+S_M_EDGES = np.arange(-23.0, -15.99, 0.5)        # M_UV grid of the published S(z, M_UV) and contamination map
+S_Z_EDGES = np.round(np.arange(4.5, 9.51, 0.2), 2)                     # true z grid of S(z, M_UV)
+C_Z_EDGES = np.r_[0.0, 1.0, 2.0, 3.0, np.arange(4.5, 9.51, 0.5)]       # true z grid of the contamination map
 ALPHA_FROM_PREVIOUS_BIN = (8,)                   # too few galaxies for alpha: fixed to the fit of the bin below
 WINDOW_MARGIN = 0.5             # galaxies within this of the bin edges belong to the sample; beyond: contaminants
 M_LW_EDGES = np.arange(24.0, 30.01, 0.5)
@@ -306,6 +309,7 @@ def main() -> None:
         plot(saved["bins"], args.out / "uvlf_selection.png")
         plot_lf(saved["bins"], args.out / "uvlf_z678_selection.png", PRIMARY,
                 saved["area_arcmin2"])
+        plot_selection_function(saved["bins"], args.out / "selection_function.png")
         return
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -415,6 +419,46 @@ def main() -> None:
         # completeness volume: true z in the bin (set A), detected, in the DJA catalog, and selected
         zin = (Z_CELLS[:-1] >= z_lo - 1e-9) & (Z_CELLS[1:] <= z_hi + 1e-9)
         norm, _ = sel.selection_function(M_true, z_a, w, M_EDGES, Z_CELLS)
+        # selection function S(z, M_UV) of the adopted sample: P(detected, in the DJA catalog, selected into the bin |
+        # true z, true M_UV), weighted to the size prior
+        s_sel = np.zeros(len(inj))
+        s_sel[d] = w_a[SELECTION_KEY[PRIMARY]][:, jb]
+        num_s, n_s = sel.selection_function(M_true, z_a, w * f_inj * s_sel, S_M_EDGES, S_Z_EDGES)
+        den_s, _ = sel.selection_function(M_true, z_a, w, S_M_EDGES, S_Z_EDGES)
+        sfun = np.where(n_s >= 10, ratio(num_s, den_s), np.nan)
+        mg, zg = np.meshgrid(S_M_EDGES, S_Z_EDGES, indexing="ij")
+        tab = Table({"M_UV_lo": mg[:-1, :-1].ravel(), "M_UV_hi": mg[1:, :-1].ravel(), "z_lo": zg[:-1, :-1].ravel(),
+                     "z_hi": zg[:-1, 1:].ravel(), "S": sfun.ravel(), "n_injections": n_s.ravel().astype(int)})
+        tab.meta.update({"selection": SELECTIONS[SELECTION_KEY[PRIMARY]], "redshift_bin": [z_lo, z_hi],
+                         "definition": "P(detected with S/N >= 5, in the DJA catalog, selected | true z, true M_UV)",
+                         "M_UV": "m_LW - color - DM(z) + 2.5 log10(1 + z), color = "
+                                 f"{color:.2f} (sample median m_LW - m_UV)",
+                         "size_prior": "r_e = 0.5 kpc at M_UV = -20, r_e ~ L^0.25, 0.25 dex, 10% point sources",
+                         "noise_scale": args.noise_scale, "nan": "fewer than 10 injections"})
+        tab.write(args.out / f"selection_function_z{zbin}.ecsv", overwrite=True)
+        # contamination map: P(detected, in the DJA catalog, selected into the bin | true z, apparent M_UV), with the
+        # apparent M_UV that a galaxy of that LW magnitude gets in the sample (at the bin center); set B gives true
+        # z < 4.5, set A 4.5-9.5; not weighted to a size prior
+        sel_b = np.zeros(len(inj))
+        sel_b[d] = w_b[SELECTION_KEY[PRIMARY]][:, jb]
+        M_app = m_inj - color - dm_k(z_mid)
+        low = z_b < Z_TRUE[0]
+        zz = np.r_[z_b[low], z_a]
+        mm = np.r_[M_app[low], M_app]
+        ss = np.r_[(f_inj * sel_b)[low], f_inj * s_sel]
+        num_c, _, _ = np.histogram2d(mm, zz, bins=(S_M_EDGES, C_Z_EDGES), weights=ss)
+        n_c, _, _ = np.histogram2d(mm, zz, bins=(S_M_EDGES, C_Z_EDGES))
+        cmap = np.where(n_c >= 10, num_c / np.maximum(n_c, 1), np.nan)
+        mg, zg = np.meshgrid(S_M_EDGES, C_Z_EDGES, indexing="ij")
+        ctab = Table({"M_UV_app_lo": mg[:-1, :-1].ravel(), "M_UV_app_hi": mg[1:, :-1].ravel(),
+                      "z_lo": zg[:-1, :-1].ravel(), "z_hi": zg[:-1, 1:].ravel(), "P_selected": cmap.ravel(),
+                      "n_injections": n_c.ravel().astype(int)})
+        ctab.meta.update({"selection": SELECTIONS[SELECTION_KEY[PRIMARY]], "redshift_bin": [z_lo, z_hi],
+                          "definition": "P(detected with S/N >= 5, in the DJA catalog, selected into the bin | true z, "
+                                        "apparent M_UV); contaminants are true z < z_lo - 0.5 or > z_hi + 0.5",
+                          "M_UV_app": f"m_LW - {color:.2f} - DM({z_mid:g}) + 2.5 log10(1 + {z_mid:g})",
+                          "noise_scale": args.noise_scale, "nan": "fewer than 10 injections"})
+        ctab.write(args.out / f"contamination_z{zbin}.ecsv", overwrite=True)
         veff = {}
         for k, s_k in {"detection": np.ones(d.size), **{k: w_a[k][:, jb] for k in SELECTIONS}}.items():
             s_full = np.zeros(len(inj))
@@ -506,7 +550,7 @@ def main() -> None:
         phi_ref = literature_phi(ref, Mc)
         faint = Mc > -20.5
         dex = {k: float(np.mean(np.log10(v[faint & (v > 0)] / phi_ref[faint & (v > 0)]))) for k, v in phi.items()}
-        r = {"z_bin": [z_lo, z_hi], "M_UV": Mc.tolist(), "counts": {k: v.tolist() for k, v in counts.items()},
+        r = {"z_bin": [z_lo, z_hi], "selection_function": sfun.tolist(), "contamination_map": cmap.tolist(), "M_UV": Mc.tolist(), "counts": {k: v.tolist() for k, v in counts.items()},
              "veff_Mpc3": {k: v.tolist() for k, v in veff.items()},
              "completeness": {k: ratio(veff[k], veff["detection"]).tolist() for k in SELECTIONS},
              "m_lw": m_mid.tolist(), "budget": budget, "phi": {k: v.tolist() for k, v in phi.items()},
@@ -539,6 +583,7 @@ def main() -> None:
          "noise_scale": args.noise_scale, "pz_width_check": width, "bins": results}, indent=1))
     plot(results, args.out / "uvlf_selection.png")
     plot_lf(results, args.out / "uvlf_z678_selection.png", PRIMARY, area)
+    plot_selection_function(results, args.out / "selection_function.png")
 
 
 def plot(results: list[dict], path: Path) -> None:
@@ -683,6 +728,54 @@ def plot_lf(results: list[dict], path: Path, key: str, area: float) -> None:
         b.set_title(f"N = {raw.sum():.0f} in {area:.1f} arcmin^2, of which {intl.sum():.1f} contaminants", fontsize=9)
     fig.tight_layout()
     fig.savefig(path, dpi=120)
+    plt.close(fig)
+    log.info("wrote %s", path)
+
+
+def plot_selection_function(results: list[dict], path: Path) -> None:
+    """Top: S(z, M_UV) of the adopted selection per redshift bin. Middle: the probability that a galaxy of true z and
+    apparent M_UV is selected into the bin (log scale), over all redshifts. Bottom: the contaminant fraction of the
+    sample per apparent M_UV (migration solution). Solid lines: the bin; dashed: the sample window."""
+    from matplotlib.colors import LogNorm
+
+    fig, axes = plt.subplots(3, len(results), figsize=(4.8 * len(results), 12.0), squeeze=False)
+    for c, r in enumerate(results):
+        z_lo, z_hi = r["z_bin"]
+        a, b, e = axes[0, c], axes[1, c], axes[2, c]
+        md = r["model"][PRIMARY]
+        raw, cont = np.asarray(md["raw_counts"], float), np.asarray(md["interlopers"], float)
+        e.step(r["M_UV"], ratio(cont, raw), where="mid", c="k")
+        e.set_xlim(-22.5, -17.5)
+        e.set_ylim(0, 1)
+        e.set_xlabel("apparent M_UV in the sample (AB)")
+        e.set_ylabel("contaminant fraction")
+        e.set_title(f"z ~ {0.5 * (z_lo + z_hi):g} sample: contaminants (true z outside z_lo - 0.5, z_hi + 0.5)",
+                    fontsize=8.5)
+        S = np.asarray(r["selection_function"], float)
+        im = a.pcolormesh(S_Z_EDGES, S_M_EDGES, S, vmin=0, vmax=1, cmap="viridis", shading="flat")
+        zc, mc = 0.5 * (S_Z_EDGES[1:] + S_Z_EDGES[:-1]), 0.5 * (S_M_EDGES[1:] + S_M_EDGES[:-1])
+        cs = a.contour(zc, mc, np.nan_to_num(S), levels=(0.1, 0.5, 0.9), colors="w", linewidths=0.8)
+        a.clabel(cs, fmt="%.1f", fontsize=7)
+        a.set_xlim(S_Z_EDGES[0], S_Z_EDGES[-1])
+        a.set_ylabel("true M_UV (AB)")
+        a.set_title(f"z ~ {0.5 * (z_lo + z_hi):g} sample: S(z, M_UV)", fontsize=9)
+        fig.colorbar(im, ax=a, label="selection probability")
+        C = np.asarray(r["contamination_map"], float)
+        im2 = b.pcolormesh(C_Z_EDGES, S_M_EDGES, np.where(C > 0, C, np.nan), norm=LogNorm(1e-3, 1), cmap="magma",
+                           shading="flat")
+        b.set_xlim(C_Z_EDGES[0], C_Z_EDGES[-1])
+        b.set_ylabel("apparent M_UV in the sample (AB)")
+        b.set_title(f"z ~ {0.5 * (z_lo + z_hi):g} sample: P(selected | true z, M_UV)", fontsize=9)
+        fig.colorbar(im2, ax=b, label="selection probability")
+        for ax in (a, b):
+            for x in (z_lo, z_hi):
+                ax.axvline(x, c="w", lw=1.0)
+            for x in (z_lo - WINDOW_MARGIN, z_hi + WINDOW_MARGIN):
+                ax.axvline(x, c="w", lw=0.8, ls="--")
+            ax.set_ylim(S_M_EDGES[-1], S_M_EDGES[0])
+            ax.set_xlabel("true z")
+    fig.tight_layout()
+    fig.savefig(path, dpi=130)
     plt.close(fig)
     log.info("wrote %s", path)
 

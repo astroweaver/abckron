@@ -269,6 +269,20 @@ Caveats:
 
 Diagnostics (completeness, contaminants per LW magnitude, all estimators): `images/uvlf_selection.png`.
 
+Selection function and contamination of the sample (`selection_function/`, written by the same command):
+
+- `selection_function_z{6,7,8}.ecsv`: S(z, M_UV) = P(detected with S/N >= 5, in the DJA catalog, selected | true z,
+  true M_UV), on 0.2 x 0.5 mag cells, weighted to the size prior.
+- `contamination_z{6,7,8}.ecsv`: P(selected | true z, apparent M_UV) over all redshifts (true z < 4.5 from set B), with
+  the apparent M_UV that a galaxy of that LW magnitude has in the sample. Times the number of galaxies of each true z
+  it gives the contaminants.
+
+![Selection function and contamination](images/selection_function.png)
+
+*Top: S(z, M_UV) with contours at 0.1, 0.5 and 0.9; solid lines: the bin, dashed: the sample window. Middle:
+P(selected | true z, apparent M_UV), log scale. Bottom: the contaminant fraction of the sample per apparent M_UV
+(migration solution, k = 1.0).*
+
 ### 3. Choice of the selection
 
 `selection_scan.py` applies a grid of cuts on P(z < z_lo) and P(z in bin) to the cached simulations of two noise
